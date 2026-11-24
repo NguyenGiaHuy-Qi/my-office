@@ -9,14 +9,16 @@ import { avatar } from './chat-avatars.js';
 import { who } from './group-chat.js';
 import { TOKEN } from '../net/live.js';
 import { t as tr, locale } from '../../i18n/index.js';
+import { KINDS, AGENTS, recommendFor, agentName, guideTable } from './task-guide.js';
 
 const q = () => (TOKEN ? `?k=${encodeURIComponent(TOKEN)}` : '');
 let sheet = null;
 let workflowRefresh = null;
 
 export function taskProviderRequest(provider, payload) {
-  return provider === 'codex-cli' ? { url: '/api/codex/runs', body: { dir: payload.dir, text: payload.text, expectedArtifacts: payload.expectedArtifacts || [] } }
-    : { url: '/api/tasks', body: payload };
+  if (provider === 'codex-cli') return { url: '/api/codex/runs', body: { dir: payload.dir, text: payload.text, expectedArtifacts: payload.expectedArtifacts || [] } };
+  if (provider === 'antigravity') return { url: '/api/control/dispatch', body: { agentId: 'antigravity', workingDirectory: payload.dir, instruction: payload.text } };
+  return { url: '/api/tasks', body: payload };
 }
 
 /* ---------- speaking instead of typing: the browser's speech recognition, in the office's language ---------- */
@@ -119,15 +121,42 @@ export async function openTaskSheet(host, { to = null, text = '' } = {}) {
   const field = el('textarea', 'zc-task-in'); field.rows = 4; field.maxLength = 4000; field.placeholder = tr('chat.task.placeholder'); field.value = text;
   const artifactField = el('input', 'zc-task-in'); artifactField.placeholder = tr('chat.task.expectedArtifacts'); artifactField.setAttribute('aria-label', tr('chat.task.expectedArtifacts'));
   field.addEventListener('keydown', (e) => e.stopPropagation());
-  let provider = 'claude';
-  const providers = el('div', 'zc-task-tools');
-  const claudeChoice = el('button', 'zc-task-tool is-on', 'Claude'); claudeChoice.type = 'button';
-  const codexChoice = el('button', 'zc-task-tool', 'Codex CLI'); codexChoice.type = 'button';
-  const providerHint = el('small', 'zc-task-note', 'Codex CLI runs are separate from Codex App sessions.');
-  const chooseProvider = (next) => { provider = next; claudeChoice.classList.toggle('is-on', next === 'claude'); codexChoice.classList.toggle('is-on', next === 'codex-cli'); providerHint.hidden = next !== 'codex-cli'; artifactField.hidden = next !== 'codex-cli'; sync(); };
-  claudeChoice.addEventListener('click', () => chooseProvider('claude'));
-  codexChoice.addEventListener('click', () => chooseProvider('codex-cli'));
-  providers.append(claudeChoice, codexChoice);
+  // "What do you need?" fills in a description and preselects the AI that suits it; "Who should do it?" (⭐ = recommended)
+  let provider = 'claude', kind = null, filled = '';
+  const kinds = el('div', 'zc-guide-kinds'), providers = el('div', 'zc-guide-agents');
+  const why = el('p', 'zc-task-note zc-guide-why');
+  const agentCards = AGENTS.map((a) => {
+    const b = el('button', 'zc-guide-agent'); b.type = 'button'; b.dataset.agent = a.id;
+    b.append(el('b', null, a.name), el('span', 'zc-guide-star', `⭐ ${tr('chat.task.guide.recommended')}`), el('small', null, tr(`chat.task.guide.agents.${a.key}.good`)));
+    b.addEventListener('click', () => chooseProvider(a.id));
+    return b;
+  });
+  providers.append(...agentCards);
+  const chooseProvider = (next) => {
+    provider = next;
+    for (const b of agentCards) { b.classList.toggle('is-on', b.dataset.agent === next); b.setAttribute('aria-pressed', String(b.dataset.agent === next)); }
+    artifactField.hidden = next !== 'codex-cli';
+    runNote.textContent = next === 'claude' ? tr('chat.task.note') : tr(`chat.task.guide.agents.${AGENTS.find((a) => a.id === next).key}.how`);
+    sync();
+  };
+  const runNote = el('p', 'zc-task-note');
+  const markRecommended = () => {
+    const rec = kind && recommendFor(kind);
+    for (const b of agentCards) b.classList.toggle('is-best', b.dataset.agent === rec);
+    why.hidden = !kind; if (kind) why.textContent = `⭐ ${agentName(rec)}: ${tr(`chat.task.guide.why.${kind}`)}`;
+  };
+  for (const k of KINDS) {
+    const b = el('button', 'zc-guide-kind'); b.type = 'button'; b.dataset.kind = k.id; b.setAttribute('aria-pressed', 'false');
+    b.append(el('span', 'zc-guide-icon', k.icon), el('span', null, tr(`chat.task.guide.kinds.${k.id}`)));
+    b.addEventListener('click', () => {
+      kind = k.id;
+      for (const x of kinds.children) { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', String(x === b)); }
+      // only replace an empty description or the previous template, never words the user typed
+      if (!field.value.trim() || field.value === filled) { filled = tr(`chat.task.guide.templates.${k.id}`); field.value = filled; }
+      markRecommended(); chooseProvider(recommendFor(k.id)); field.focus({ preventScroll: true });
+    });
+    kinds.append(b);
+  }
   const photos = [], thumbs = el('div', 'zc-task-thumbs');
   const drawThumbs = () => thumbs.replaceChildren(...photos.map((u, i) => { const t = el('span', 'zc-task-thumb'), img = el('img'), x = el('button', null, '✕'); img.src = u; x.type = 'button'; x.addEventListener('click', () => { photos.splice(i, 1); drawThumbs(); sync(); }); t.append(img, x); return t; }));
   const file = el('input'); file.type = 'file'; file.accept = 'image/*'; file.multiple = true; file.hidden = true;
@@ -137,6 +166,9 @@ export async function openTaskSheet(host, { to = null, text = '' } = {}) {
   const cam = el('button', 'zc-task-tool'); cam.type = 'button'; cam.title = tr('chat.task.photo'); cam.append(icon('image'), el('span', null, tr('chat.task.photo')));
   cam.addEventListener('click', () => file.click());
   const tools = el('div', 'zc-task-tools'); tools.append(mic, cam, file);
+  const step = (key) => el('small', 'zc-task-h', tr(`chat.task.guide.${key}`));
+  const guided = el('div', 'zc-guide');
+  guided.append(step('step1'), kinds, step('step2'), field, thumbs, tools, el('p', 'zc-task-note', tr('chat.task.guide.tip')), step('step3'), providers, why, artifactField);
   let mode = 'task', taskNumber = 0;
   const modes = el('div', 'zc-task-tools'), taskMode = el('button', 'zc-task-tool is-on', tr('chat.task.singleTask')), workflowMode = el('button', 'zc-task-tool', tr('chat.task.workflowMode'));
   taskMode.type = workflowMode.type = 'button'; modes.append(taskMode, workflowMode);
@@ -151,7 +183,7 @@ export async function openTaskSheet(host, { to = null, text = '' } = {}) {
       row.title.setAttribute('aria-label', tr('chat.task.taskTitle')); row.description.setAttribute('aria-label', tr('chat.task.taskDescription'));
       row.provider.setAttribute('aria-label', tr('chat.task.taskProvider')); row.dependencies.setAttribute('aria-label', tr('chat.task.dependencies')); row.expected.setAttribute('aria-label', tr('chat.task.expectedArtifacts'));
       row.expected.hidden = row.providerValue !== 'codex-cli';
-      const providerChoices = [['claude', 'Claude'], ['codex-cli', 'Codex CLI']].map(([value, label]) => { const op = el('option', null, label); op.value = value; return op; });
+      const providerChoices = AGENTS.map((a) => [a.id, a.name]).map(([value, label]) => { const op = el('option', null, label); op.value = value; return op; });
       row.provider.replaceChildren(...providerChoices); row.provider.value = row.providerValue;
       const deps = workflowRows.filter((x) => x !== row).map((x) => { const op = el('option', null, x.title.value.trim() || x.id); op.value = x.id; return op; });
       row.dependencies.replaceChildren(...deps); for (const op of row.dependencies.options) op.selected = row.dependsOn.has(op.value);
@@ -172,14 +204,14 @@ export async function openTaskSheet(host, { to = null, text = '' } = {}) {
     renderWorkflowTasks(); sync();
   };
   addWorkflowTask.addEventListener('click', newWorkflowTask);
-  workflowName.addEventListener('input', sync);
+  workflowName.addEventListener('input', () => sync());   // (sync is declared below: passing it directly threw on open)
   workflowBox.append(workflowName, workflowTaskList, addWorkflowTask, el('p', 'zc-task-note', tr('chat.task.workflowNote')));
   const go = el('button', 'zc-task-go', tr('chat.task.send')); go.type = 'button';
   const sync = () => { go.disabled = !pick || (mode === 'task' ? !field.value.trim() : !workflowName.value.trim() || !workflowRows.length || workflowRows.some((x) => !x.title.value.trim() || !x.description.value.trim())); };
   field.addEventListener('input', sync);
   const setMode = (next) => {
     mode = next; taskMode.classList.toggle('is-on', mode === 'task'); workflowMode.classList.toggle('is-on', mode === 'workflow');
-    providers.hidden = providerHint.hidden = mode === 'workflow'; field.hidden = thumbs.hidden = tools.hidden = mode === 'workflow'; workflowBox.hidden = mode !== 'workflow';
+    guided.hidden = mode === 'workflow'; workflowBox.hidden = mode !== 'workflow';
     go.textContent = tr(mode === 'workflow' ? 'chat.task.createWorkflow' : 'chat.task.send'); sync();
   };
   taskMode.addEventListener('click', () => setMode('task')); workflowMode.addEventListener('click', () => setMode('workflow'));
@@ -195,14 +227,18 @@ export async function openTaskSheet(host, { to = null, text = '' } = {}) {
       }
       toast(made?.message || tr('drawer.unreachable'), 6000); go.textContent = tr('chat.task.createWorkflow'); sync(); return;
     }
-    const payload = { ...pick, ...(provider === 'codex-cli' && !pick?.dir && pickedSession?.dir ? { dir: pickedSession.dir } : {}), text: field.value, expectedArtifacts: artifactField.value.split(',').map((p) => p.trim()).filter(Boolean), images: photos, fresh: !!pick.dir };
+    // Codex and Antigravity always start fresh in a folder: a picked conversation lends its folder
+    const payload = { ...pick, ...(provider !== 'claude' && !pick?.dir && pickedSession?.dir ? { dir: pickedSession.dir } : {}), text: field.value, expectedArtifacts: artifactField.value.split(',').map((p) => p.trim()).filter(Boolean), images: photos, fresh: !!pick.dir };
     const request = taskProviderRequest(provider, payload);
     const res = await fetch(`${request.url}${provider === 'claude' ? q() : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }).then(async (x) => ({ ...(await x.json()), httpOk: x.ok })).catch(() => null);
-    if (res?.ok) { toast(tr('chat.task.started'), 5000); clearInterval(workflowRefresh); workflowRefresh = null; sheet.remove(); sheet = null; return; }
-    toast(res?.message || tr('drawer.unreachable'), 6000); go.textContent = tr('chat.task.send'); sync();
+    if (res?.ok) { toast(provider === 'claude' ? tr('chat.task.started') : tr('chat.task.guide.startedBy', { name: agentName(provider) }), 5000); clearInterval(workflowRefresh); workflowRefresh = null; sheet.remove(); sheet = null; return; }
+    toast(res?.message || res?.error || tr('drawer.unreachable'), 6000); go.textContent = tr('chat.task.send'); sync();
   });
-  sheet.append(list, workflowPanel, modes, providers, providerHint, workflowBox, field, artifactField, thumbs, tools, el('p', 'zc-task-note', tr('chat.task.note')), go);
-  providerHint.hidden = artifactField.hidden = true;
+  // several AIs one after another is for later: folded away so the first screen is the simple path
+  const advanced = el('details', 'zc-guide-advanced');
+  advanced.append(el('summary', null, tr('chat.task.guide.advanced')), modes, workflowBox, workflowPanel);
+  sheet.append(guided, step('step4'), list, runNote, go, guideTable(), advanced);
+  chooseProvider('claude'); markRecommended();
   if (r.running.length) sheet.append(el('p', 'zc-task-note', tr('chat.task.running', { n: r.running.length })));
   host.append(sheet);
   workflowRefresh = setInterval(refreshWorkflows, 3000); workflowRefresh.unref?.();

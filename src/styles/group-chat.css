@@ -189,7 +189,7 @@
 @keyframes zc-up { from { transform: translateY(30px); opacity: 0; } }
 .zc-task-head { display: flex; align-items: center; justify-content: space-between; }
 .zc-task-head b { font-size: 16px; font-weight: 600; }
-.zc-task-list { display: grid; gap: 2px; max-height: 34vh; overflow-y: auto; border: 1px solid var(--zc-line); border-radius: 10px; padding: 4px; }
+.zc-task-list { flex: none; display: grid; gap: 2px; max-height: 34vh; overflow-y: auto; border: 1px solid var(--zc-line); border-radius: 10px; padding: 4px; }
 .zc-task-h { padding: 6px 8px 2px; font-size: 12px; font-weight: 600; color: var(--zc-grey); text-transform: uppercase; letter-spacing: .3px; }
 .zc-task-o { all: unset; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; cursor: pointer; min-width: 0; }
 .zc-task-o:hover { background: var(--zc-hover); }
@@ -214,6 +214,31 @@
 .zc-task-log { max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; font-size: 11px; color: var(--zc-ink); }
 .zc-task-go { all: unset; text-align: center; padding: 12px; border-radius: 10px; background: var(--zc-blue); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
 .zc-task-go:disabled { opacity: .45; cursor: default; }
+/* the beginner's path (ui/task-guide.js): what you need → describe → who does it */
+.zc-guide { display: flex; flex-direction: column; gap: 8px; }
+.zc-guide[hidden], .zc-guide-why[hidden] { display: none; }
+.zc-guide-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+.zc-guide-kind { all: unset; display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 10px; border: 1px solid var(--zc-line); font-size: 14px; font-weight: 500; cursor: pointer; }
+.zc-guide-kind:hover { background: var(--zc-hover); }
+.zc-guide-kind.is-on { background: #E5F1FF; box-shadow: inset 0 0 0 1.5px var(--zc-blue); }
+.zc-guide-icon { font-size: 18px; }
+.zc-guide-agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.zc-guide-agent { all: unset; position: relative; display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 10px; border: 1px solid var(--zc-line); cursor: pointer; }
+.zc-guide-agent b { font-size: 14px; font-weight: 600; }
+.zc-guide-agent small { font-size: 12px; color: var(--zc-grey); line-height: 1.35; }
+.zc-guide-agent:hover { background: var(--zc-hover); }
+.zc-guide-agent.is-on { background: #E5F1FF; box-shadow: inset 0 0 0 1.5px var(--zc-blue); }
+.zc-guide-star { display: none; font-size: 11px; font-weight: 600; color: #B54708; }
+.zc-guide-agent.is-best .zc-guide-star { display: block; }
+.zc-guide-kind:focus-visible, .zc-guide-agent:focus-visible, .zc-guide-help summary:focus-visible, .zc-guide-advanced summary:focus-visible { outline: 2px solid var(--zc-blue); outline-offset: 2px; }
+.zc-guide-why { color: #B54708; }
+.zc-guide-help, .zc-guide-advanced { border: 1px solid var(--zc-line); border-radius: 10px; padding: 8px 10px; }
+.zc-guide-help summary, .zc-guide-advanced summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.zc-guide-help[open], .zc-guide-advanced[open] { display: flex; flex-direction: column; gap: 8px; }
+.zc-guide-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.zc-guide-table th, .zc-guide-table td { text-align: left; vertical-align: top; padding: 6px; border-top: 1px solid var(--zc-line); }
+.zc-guide-table th { color: var(--zc-grey); font-weight: 600; }
+.zc-guide-models { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }
 .zc-men-task { all: unset; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #E5F1FF; color: var(--zc-blue); cursor: pointer; }
 .zc-men-task .ic { width: 18px; height: 18px; }
 .zc-ask { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 8px 0 2px auto; padding: 8px 10px; max-width: 88%; border-radius: 10px; background: #FFF8E1; border: 1px solid #F3E2A9; font-size: 13px; color: #5C4A12; }
