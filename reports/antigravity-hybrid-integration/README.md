@@ -1,6 +1,6 @@
 # Hybrid Antigravity Integration — Implementation Report
 
-Date: 2026-11-28 · Branch: `feature/phase-2-universal-orchestration` (nothing committed) · Phase 0 audit: [PHASE-0-AUDIT.md](PHASE-0-AUDIT.md)
+Date: 2026-11-28 · Branch: `feature/phase-2-universal-orchestration` (commit `0eea13c`) · Phase 0 audit: [PHASE-0-AUDIT.md](PHASE-0-AUDIT.md)
 
 ## Acceptance criteria
 
@@ -129,8 +129,8 @@ With `wait: true`, Node's `fetch` drops the request after 300 s (undici header t
 
 ## Rollback
 
-All of this work is uncommitted. To remove it while keeping your own changes:
+The Antigravity work is in commit `0eea13c`. That commit holds only the Antigravity hunks of `server/index.mjs`; the uncommitted "Làm video" changes in that file were left out and are still uncommitted.
 
-1. Delete the new files: `server/antigravity/`, `src/components/office/AntigravityDrawer.tsx`, `src/office/ui/antigravity-view.js`, `tests/antigravity/`, `tests/fixtures/fake-agy.mjs`, `reports/antigravity-hybrid-integration/`.
-2. Revert only these hunks (not whole files — `server/index.mjs` also contains your earlier uncommitted changes): `git diff server/index.mjs server/control/control-manager.mjs app/page.tsx src/components/office/TopBar.tsx src/office/main.js src/styles/drawers.css`, then remove the Antigravity hunks by hand or with `git add -p` / `git checkout -p`.
-3. Optional: remove leftover agent worktrees with `git worktree list` / `git worktree remove <path>` (only ones under `data/worktrees`).
+1. `git revert 0eea13c` (and this report's follow-up commit) removes it and keeps other work.
+2. Rebuild the UI (`npx next build`) or restore `.next-backup-20261128`, then restart the server.
+3. Optional: remove leftover agent worktrees with `git worktree list` / `git worktree remove <path>`. Only remove ones under `data/worktrees`.
