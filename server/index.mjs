@@ -28,6 +28,10 @@ import { codexToolType, createCodexEventDeduper, normalizeCodexAppHook } from '.
 import { countActivity } from './activity-stats.mjs';
 import { createAntigravityAccounts, makeDb, windowsOf } from './antigravity-accounts.mjs';
 import { watchAntigravity } from './antigravity-runs.mjs';
+import { createAntigravityProvider } from './antigravity/provider.mjs';
+import { createPipeline as createAntigravityPipeline } from './antigravity/pipeline.mjs';
+import { handleAntigravityRoutes } from './antigravity/api.mjs';
+import { resolveAgyBinary } from './antigravity/cli-adapter.mjs';
 import { report as promptReport } from './prompt-report.mjs';
 import { testCounts, testRunner } from './testrun.mjs';
 import { scanUsage, blankUsage, ctxMax } from './usage.mjs';
@@ -2712,6 +2716,14 @@ const universalWorktreeManager = new UniversalWorktreeManager({
   baseWorktreeDir: path.join(DATA_DIR, 'worktrees'),
   repoRoot: path.resolve('.'),
 });
+// Hybrid Antigravity integration (server/antigravity/): CLI, ACP and Remote Control behind one provider; every
+// session runs in its own workflowWorktrees worktree. The pipeline is Claude plan/review -> Antigravity -> Codex review.
+const antigravityProvider = createAntigravityProvider({ dataDir: DATA_DIR, worktrees: workflowWorktrees,
+  bin: universalAdapterRegistry.getAdapter('antigravity')?.binaryPath || resolveAgyBinary(),
+  onEvent: (e) => broadcast({ k: 'antigravity', e: e.type === 'event' && e.event?.type === 'text' ? { ...e, event: { type: 'text', text: e.event.text.slice(0, 400) } } : e }) });
+const antigravityPipeline = createAntigravityPipeline({ provider: antigravityProvider, file: path.join(DATA_DIR, 'antigravity', 'pipelines.json'),
+  claudeBin: universalAdapterRegistry.getAdapter('claude-code')?.binaryPath || null, codexBin: universalAdapterRegistry.getAdapter('codex-cli')?.binaryPath || null,
+  onEvent: (e) => broadcast({ k: 'antigravity', e }) });
 const codexRuns = createCodexRuns({ bin: findCodex(), dataDir: DATA_DIR, worktrees: workflowWorktrees,
   onChange: (r) => workflowEngine?.providerChanged(r), onEvent: (r, e) => codexRunUpdate(r, e) });
 function workflowSeedArtifacts(w, task) {
@@ -2738,49 +2750,15 @@ workflowEngine = createWorkflows({ file: path.join(DATA_DIR, 'workflows.json'), 
       return result.ok ? { ok: true, runId: result.run.id, worktreePath: result.run.worktreePath, repoRoot: result.run.repoRoot, branch: result.run.branch } : result;
     }
     if (task.provider === 'antigravity') {
-      const wt = await workflowWorktrees.create(task.workingDirectory, `${w.id}:${task.id}`);
-      const inputs = workflowSeedArtifacts(w, task);
-      try { if (inputs.length) await workflowWorktrees.seed(wt.worktreePath, wt.workingDirectory, inputs); }
-      catch (error) { workflowWorktrees.release(wt.worktreePath, wt.owner); throw error; }
-      const adapter = universalAdapterRegistry.getAdapter('antigravity');
-      const runId = `agy_wf_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-      claudeWorkflowWorktrees.set(runId, wt);
-      adapter?.stream({
-        runId,
-        prompt,
-        cwd: wt.workingDirectory,
-        timeoutMs: task.timeout,
-      }, {
-        onEvent: (evt) => {
-          workflowEngine?.emit({ type: 'task_event', workflowId: w.id, taskId: task.id, event: evt });
-        },
-        onComplete: (res) => {
-          claudeWorkflowWorktrees.delete(runId);
-          workflowWorktrees.release(wt.worktreePath, wt.owner);
-          workflowEngine?.providerChanged({
-            id: runId,
-            workflowId: w.id,
-            taskId: task.id,
-            dispatchId: task.dispatchId,
-            status: 'completed',
-            result: typeof res.structuredOutput === 'string' ? res.structuredOutput : JSON.stringify(res.structuredOutput || res.stdout || ''),
-          });
-        },
-        onError: (res) => {
-          claudeWorkflowWorktrees.delete(runId);
-          workflowWorktrees.release(wt.worktreePath, wt.owner);
-          const st = res.status === 'CANCELLED' ? 'cancelled' : res.status === 'TIMEOUT' ? 'timeout' : 'failed';
-          workflowEngine?.providerChanged({
-            id: runId,
-            workflowId: w.id,
-            taskId: task.id,
-            dispatchId: task.dispatchId,
-            status: st,
-            error: res.error || res.stderr || 'Antigravity execution failed',
-          });
-        },
+      const s = await antigravityProvider.executeTask({ prompt, dir: task.workingDirectory, owner: `${w.id}:${task.id}`, timeoutMs: task.timeout,
+        seedInputs: workflowSeedArtifacts(w, task), title: task.title, source: 'workflow' });
+      antigravityProvider.whenDone(s.id).then((done) => {
+        const st = done.status === 'completed' ? 'completed' : done.status === 'cancelled' ? 'cancelled' : done.status === 'timeout' ? 'timeout' : 'failed';
+        try { antigravityProvider.closeSession(s.id); } catch { /* already closed */ }   // frees the worktree owner, as the old runner did
+        workflowEngine?.providerChanged({ id: s.id, workflowId: w.id, taskId: task.id, dispatchId: task.dispatchId, status: st,
+          result: st === 'completed' ? done.turns.at(-1)?.response || '' : undefined, error: st === 'completed' ? undefined : done.error || 'Antigravity execution failed' });
       });
-      return { ok: true, runId, worktreePath: wt.worktreePath, repoRoot: wt.repoRoot, branch: wt.branch };
+      return { ok: true, runId: s.id, worktreePath: s.workspace.worktreePath, repoRoot: s.workspace.repoRoot, branch: s.workspace.branch };
     }
     const wt = await workflowWorktrees.create(task.workingDirectory, `${w.id}:${task.id}`);
     const inputs = workflowSeedArtifacts(w, task);
@@ -2794,7 +2772,7 @@ workflowEngine = createWorkflows({ file: path.join(DATA_DIR, 'workflows.json'), 
   },
   cancel: (provider, runId) => {
     if (provider === 'codex-cli') return codexRuns.stop(runId);
-    if (provider === 'antigravity') return universalAdapterRegistry.getAdapter('antigravity')?.cancel(runId);
+    if (provider === 'antigravity') { try { return antigravityProvider.cancelTask(runId); } catch { return false; } }
     return tasks.stop(runId);
   },
   onEvent: (e) => broadcast({ k: 'workflow', e }),
@@ -2858,6 +2836,7 @@ const controlManager = createControlManager({
   tasksRunner: tasks,
   codexRuns,
   antigravityAdapter: universalAdapterRegistry.getAdapter('antigravity'),
+  antigravityProvider,
   adapterRegistry: universalAdapterRegistry,
   sessionsMap: sessions,
   storePath: path.join(DATA_DIR, 'control', 'control-state.json'),
@@ -3513,6 +3492,11 @@ const server = http.createServer((req, res) => {
     }).then((handled) => {
       if (!handled) json(res, 404, { ok: false, error: 'not_found' });
     }).catch((err) => json(res, 500, { ok: false, error: err.message }));
+    return;
+  }
+  if (url.pathname.startsWith('/api/antigravity')) {
+    handleAntigravityRoutes(req, res, { url, provider: antigravityProvider, pipeline: antigravityPipeline, isLoopback, sameOriginOf, authorized, readJson, json })
+      .catch((err) => json(res, 500, { ok: false, error: err.message }));
     return;
   }
   if (url.pathname.startsWith('/api/control')) {

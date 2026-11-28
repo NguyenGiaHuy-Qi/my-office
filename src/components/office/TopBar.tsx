@@ -39,6 +39,7 @@ export default async function TopBar() {
         <button id="btn-orch-workspace" className="tb-btn" type="button" aria-pressed="false" title="Multi-Agent Orchestration"><span data-icon="git"></span><span className="lbl">Orchestration</span></button>
         <button id="btn-autonomous-workspace" className="tb-btn" type="button" aria-pressed="false" title="Autonomous Operations"><span data-icon="shield"></span><span className="lbl">Autonomous</span></button>
         <button id="btn-reliability-workspace" className="tb-btn" type="button" aria-pressed="false" title="Production Reliability &amp; Observability"><span data-icon="activity"></span><span className="lbl">Reliability</span></button>
+        <button id="btn-antigravity" className="tb-btn" type="button" aria-pressed="false" title="Antigravity Control Center"><span data-icon="rocket"></span><span className="lbl">Antigravity</span></button>
         <button id="btn-tools" className="tb-btn" type="button" aria-pressed="false" title="AI Tools"><span data-icon="wrench"></span><span className="lbl">AI Tools</span></button>
         <div className="pop-wrap">
           <button id="btn-look" className="tb-btn" type="button" aria-expanded="false" aria-controls="pop-look" title={t('ui.topBar.settingsTitle')}><span data-icon="gear"></span><span className="lbl">{t('ui.topBar.settings')}</span></button>

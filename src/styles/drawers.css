@@ -6,6 +6,7 @@
 .drawer--reliability,
 .drawer--orchestration,
 .drawer--autonomous,
+.drawer--antigravity,
 .drawer--control { width: min(880px, 92vw); }
 @keyframes drawer-in { from { opacity: 0; transform: translateX(20px); } }
 .dr-head { display: flex; align-items: center; gap: 12px; padding: 16px 12px 14px 18px; border-bottom: 1px solid var(--line); }
@@ -117,3 +118,21 @@
 .is-phone .dr-actions > .dr-note:not(.dr-qr + .dr-note) { display: none; }
 .is-phone .tabs { margin-top: 10px; }
 .is-phone .dr-body { padding-top: 12px; }
+/* Antigravity Control Center (src/office/ui/antigravity-view.js) */
+.drawer--antigravity .dr-body { overflow: auto; padding: 12px 18px 24px; }
+.agy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin: 10px 0; }
+.agy-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.agy-muted { color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+.agy-bad { color: #F27272; font-size: .8rem; margin: 4px 0; }
+.agy-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font: 600 .7rem/1.6 var(--mono); border: 1px solid var(--line-2); white-space: nowrap; }
+.agy-pill.is-ok { color: #3DDC84; border-color: rgba(61, 220, 132, .35); background: rgba(61, 220, 132, .08); }
+.agy-pill.is-bad { color: #F27272; border-color: rgba(242, 114, 114, .35); background: rgba(242, 114, 114, .08); }
+.agy-pill.is-warn { color: #F2B544; border-color: rgba(242, 181, 68, .3); background: rgba(242, 181, 68, .08); }
+.agy-table { width: 100%; border-collapse: collapse; font-size: .8rem; margin: 8px 0; }
+.agy-table th, .agy-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.agy-table tr.is-open td { background: rgba(255, 255, 255, .03); }
+.agy-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; font: .74rem/1.45 var(--mono); background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 6px 0; }
+.agy-form { display: flex; flex-direction: column; gap: 10px; }
+.agy-form label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--muted); }
+.agy-form input, .agy-form select, .agy-form textarea { background: rgba(0, 0, 0, .25); color: var(--ink); border: 1px solid var(--line-2); border-radius: 6px; padding: 7px 9px; font: inherit; }
+.agy-form button[type="submit"] { align-self: flex-start; }

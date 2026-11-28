@@ -23,6 +23,7 @@ export function createControlManager({
   tasksRunner = null,   // Claude tasks manager (server/tasks.mjs)
   codexRuns = null,     // Codex CLI runs manager (server/codex-runs.mjs)
   antigravityAdapter = null, // Antigravity Adapter (server/orchestration/adapters/antigravity-adapter.mjs)
+  antigravityProvider = null, // server/antigravity/provider.mjs: runs each task in its own git worktree
   adapterRegistry = null,    // Universal Adapter Registry
   sessionsMap = null,   // Live office sessions map
   storePath = null,
@@ -141,6 +142,21 @@ export function createControlManager({
       }
       providerResult = r;
       providerRunId = r.id || executionId;
+    } else if (agentId === 'antigravity' && antigravityProvider) {
+      const s = await antigravityProvider.executeTask({ prompt: trimmedText, dir: normDir, source: 'control', title: trimmedText.slice(0, 80) });
+      antigravityProvider.whenDone(s.id).then((done) => {
+        const rec = executions.get(executionId);
+        const ok = done.status === 'completed';
+        if (rec) {
+          Object.assign(rec, { status: ok ? 'succeeded' : done.status === 'cancelled' ? 'cancelled' : 'failed', completedAt: Date.now(),
+            result: done.turns.at(-1)?.response || '', error: ok ? null : done.error, worktreePath: done.workspace?.worktreePath, branch: done.workspace?.branch, filesChanged: done.filesChanged });
+          persist();
+        }
+        taskAggregator?.ingest?.({ id: `ev-agy-${Date.now()}`, taskId: s.id, sess: resolvedSessionId, provider: agentId, type: ok ? 'completed' : 'error',
+          label: ok ? 'Antigravity execution completed' : done.error || 'Antigravity execution failed', ts: Date.now() });
+      });
+      providerResult = { ok: true, runId: s.id, worktreePath: s.workspace.worktreePath, branch: s.workspace.branch };
+      providerRunId = s.id;
     } else if (agentId === 'antigravity') {
       const adapter = antigravityAdapter || (adapterRegistry && adapterRegistry.getAdapter('antigravity'));
       if (!adapter) {
@@ -325,6 +341,8 @@ export function createControlManager({
       cancelled = tasksRunner.stop(exec.providerRunId || exec.taskId);
     } else if (agentId === 'codex-cli' && codexRuns) {
       cancelled = codexRuns.stop(exec.providerRunId || exec.taskId);
+    } else if (agentId === 'antigravity' && antigravityProvider) {
+      try { cancelled = antigravityProvider.cancelTask(exec.providerRunId || exec.taskId); } catch { cancelled = false; }
     } else if (agentId === 'antigravity') {
       const adapter = antigravityAdapter || (adapterRegistry && adapterRegistry.getAdapter('antigravity'));
       if (adapter) {

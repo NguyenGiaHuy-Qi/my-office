@@ -11,6 +11,7 @@ import ControlDrawer from '@/components/office/ControlDrawer';
 import OrchestrationDrawer from '@/components/office/OrchestrationDrawer';
 import AutonomousDrawer from '@/components/office/AutonomousDrawer';
 import ReliabilityDrawer from '@/components/office/ReliabilityDrawer';
+import AntigravityDrawer from '@/components/office/AntigravityDrawer';
 import PhoneModal from '@/components/office/PhoneModal';
 import WrappedModal from '@/components/office/WrappedModal';
 import Toast from '@/components/office/Toast';
@@ -34,6 +35,7 @@ export default function OfficePage() {
       <OrchestrationDrawer />
       <AutonomousDrawer />
       <ReliabilityDrawer />
+      <AntigravityDrawer />
       <PhoneModal />
       <WrappedModal />
       <Toast />

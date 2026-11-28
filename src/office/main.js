@@ -97,6 +97,7 @@ import * as uiControlView from './ui/control-view.js';
 import * as uiOrchestrationView from './ui/orchestration-view.js';
 import * as uiAutonomousView from './ui/autonomous-view.js';
 import * as uiReliabilityView from './ui/reliability-view.js';
+import * as uiAntigravityView from './ui/antigravity-view.js';
 import * as uiTopbar from './ui/topbar.js';
 import * as interactProps from './interact/props.js';
 import * as interactPlaceChips from './interact/place-chips.js';
@@ -224,6 +225,7 @@ const MODULES = [
   uiOrchestrationView,
   uiAutonomousView,
   uiReliabilityView,
+  uiAntigravityView,
   uiTopbar,
   interactProps,
   interactPlaceChips,
@@ -260,7 +262,7 @@ const MODULES = [
 ];
 
 // what the 2D list needs (its rows, the top bar and drawers, the group chat, the live connection or the demo)
-const LIST = new Set([coreEnv, uiEventText, uiIcons, peopleWorkers, uiLite, uiActivity, uiSessionDrawer, uiMacDrawer, uiBurn, uiVault, uiToolsView, uiControlView, uiOrchestrationView, uiAutonomousView, uiReliabilityView, uiTopbar,
+const LIST = new Set([coreEnv, uiEventText, uiIcons, peopleWorkers, uiLite, uiActivity, uiSessionDrawer, uiMacDrawer, uiBurn, uiVault, uiToolsView, uiControlView, uiOrchestrationView, uiAutonomousView, uiReliabilityView, uiAntigravityView, uiTopbar,
   interactPlaceCards, uiSettings, uiGroupChat, uiGroupChatView, uiStuck, uiMacApprove, uiModels, uiCacheWords, netLive, lifeYourTurn, audioSfx, uiPermissions,
   uiPhone, uiNotify, demoDemo, replayReplay, replayTimeline, uiTicks]);
 const done = new Set();

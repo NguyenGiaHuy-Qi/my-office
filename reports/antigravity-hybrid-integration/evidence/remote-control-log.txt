@@ -1,0 +1,40 @@
+# agy 1.5.19 interactive --remote-control session, PID 8660, --log-file excerpt (Remote Control + prompt lines only)
+I1128 18:07:49.704545     179 server.go:5275] [RemoteControl] Subscription callback triggered.
+I1128 18:07:49.705080     179 server.go:5278] [RemoteControl] RemoteControlEnabled value: false
+I1128 18:07:49.705080     179 server.go:6515] [RemoteControl] Staying disconnected: remote-control-setting-enabled Mendel flag is off
+I1128 18:07:49.705080     179 server.go:6107] [RemoteControl] Resolved proxyServerURL: ""
+I1128 18:07:53.284607     129 server.go:5948] [RemoteControl] Mendel flags changed (remote-control-setting-enabled=true, remote-control-proxy-server-url="jetski-webchannel.googleapis.com:443", enable-desktop-remote-control-federation=false, remote-control-webrtc-mesh=false), re-evaluating the connection
+I1128 18:07:53.285741     129 server.go:6107] [RemoteControl] Resolved proxyServerURL: "jetski-webchannel.googleapis.com:443"
+I1128 18:07:53.285741     789 server.go:6107] [RemoteControl] Resolved proxyServerURL: "jetski-webchannel.googleapis.com:443"
+I1128 18:07:53.287472     794 remote_control_v2.go:2102] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Starting V2 remote control connection to: https://jetski-webchannel.googleapis.com:443
+I1128 18:07:53.654577     129 server.go:6107] [RemoteControl] Resolved proxyServerURL: "jetski-webchannel.googleapis.com:443"
+I1128 18:07:53.656778     129 server.go:6107] [RemoteControl] Resolved proxyServerURL: "jetski-webchannel.googleapis.com:443"
+I1128 18:07:53.719554     794 remote_control_v2.go:2234] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Connection status: Connected
+I1128 18:10:34.878015     989 mesh_routing.go:1302] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Pinned server-vouched WebCrypto public key for session 5f0258ba-d8c3-4184-bfbd-80e52c2c541e
+I1128 18:10:34.878545     989 mesh_routing.go:1232] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Received ICE config with 3 server entries from api_server
+I1128 18:10:34.878545     989 mesh_routing.go:1283] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Staging timeout set to 20s from the browser signaling deadline of 15s
+I1128 18:10:34.878545     989 mesh_routing.go:1240] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Concurrent mesh session cap set to 16 from api_server
+I1128 18:10:34.879072     989 mesh_routing.go:1334] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Buffered early ICE candidate for pending session 5f0258ba-d8c3-4184-bfbd-80e52c2c541e
+I1128 18:10:35.586456     989 mesh_routing.go:1501] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Flushed 1 buffered ICE candidates for session 5f0258ba-d8c3-4184-bfbd-80e52c2c541e
+I1128 18:10:35.586456     989 mesh_routing.go:951] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Signaling poll interval changed from 5s to 1s
+I1128 18:10:36.439270      94 server.go:5275] [RemoteControl] Subscription callback triggered.
+I1128 18:10:36.454932      94 server.go:5278] [RemoteControl] RemoteControlEnabled value: false
+I1128 18:10:36.454932      94 server.go:6107] [RemoteControl] Resolved proxyServerURL: "jetski-webchannel.googleapis.com:443"
+I1128 18:10:37.900641    3054 remote_control_v2.go:1872] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] TransportMultiplexer upgraded to authenticated WebRTC DataChannel
+I1128 18:10:37.922356      94 server.go:5275] [RemoteControl] Subscription callback triggered.
+I1128 18:10:37.933609      94 server.go:5278] [RemoteControl] RemoteControlEnabled value: false
+I1128 18:10:37.933609      94 server.go:6107] [RemoteControl] Resolved proxyServerURL: "jetski-webchannel.googleapis.com:443"
+I1128 18:10:38.045408     989 mesh_routing.go:951] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Signaling poll interval changed from 1s to 7.5s
+I1128 18:21:47.611719     989 mesh_routing.go:1302] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Pinned server-vouched WebCrypto public key for session aad0f004-8416-425e-b47d-59447922e06d
+I1128 18:21:47.611719     989 mesh_routing.go:1232] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Received ICE config with 3 server entries from api_server
+I1128 18:21:47.611719     989 mesh_routing.go:1283] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Staging timeout set to 20s from the browser signaling deadline of 15s
+I1128 18:21:47.611719     989 mesh_routing.go:1240] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Concurrent mesh session cap set to 16 from api_server
+I1128 18:21:48.072079     989 mesh_routing.go:951] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Signaling poll interval changed from 7.5s to 1s
+I1128 18:21:50.175279    7873 remote_control_v2.go:1872] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] TransportMultiplexer upgraded to authenticated WebRTC DataChannel
+I1128 18:21:50.537042     989 mesh_routing.go:951] [remote-control-3485a67e-99ae-4ded-aec3-02ae2dd9a49b-v2] Signaling poll interval changed from 1s to 7.5s
+I1128 18:22:14.503807    8683 latency_breakdown.go:168] SEND_USER_CASCADE_MESSAGE_LATENCY latency breakdown: map[active_user_state_latency_ms:0 blocking:false cascade_id:dca4809e-3ae4-4c58-937c-ec861433013f cascade_send_latency_ms:27 hydrate_slash_commands_latency_ms:0 load_trajectory_latency_ms:0 media_count:0 media_summaries_latency_ms:0 message_origin:AGENT_MESSAGE_ORIGIN_UNSPECIFIED resolve_agent_config_latency_ms:1 save_media_latency_ms:0 saved_media_count:0 status:OK total_latency_ms:30 trajectory_id:408f7d82-0d56-487e-b28f-5145097de7e2 user_prompt_submit_hooks_latency_ms:0]
+I1128 18:22:15.188095    8836 http_helpers.go:787] URL: https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse Trace: <redacted> ResponseID: 5bkKa-moCbKw2roPh5PlwQ0
+I1128 18:22:17.014372    8838 http_helpers.go:787] URL: https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse Trace: <redacted> ResponseID: 5bkKa-DUPLWWosUP8Kva0A8
+
+# local conversation store (~/.gemini/antigravity-cli/conversations)
+18:22:18 dca4809e-3ae4-4c58-937c-ec861433013f.db 655360 bytes
