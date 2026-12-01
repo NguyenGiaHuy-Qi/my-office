@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SWAPS, breakAfter, dayKey, dayKind, holidayOf, isWorkday, prevWorkday, quarterStart, swapOf } from '../../src/shared/workdays.js';
+import { SWAPS, TET, breakAfter, dayKey, dayKind, holidayOf, isWorkday, prevWorkday, quarterStart, swapOf } from '../../src/shared/workdays.js';
 
 const D = (s) => new Date(`${s}T09:00:00`);
 const kinds = (from, to) => { const out = {}; for (let d = D(from); d <= D(to); d.setDate(d.getDate() + 1)) out[dayKey(d)] = dayKind(d); return out; };
@@ -68,4 +68,11 @@ test('the break after a day: its length, and the Saturday to make it up', () => 
   assert.deepEqual(breakAfter(D('2026-02-13')), { days: 9, makeup: '' });             // (Tết Bính Ngọ)
   assert.deepEqual(breakAfter(D('2026-11-06')), { days: 2, makeup: '' });
   assert.equal(dayKey(prevWorkday(D('2026-01-12'))), '2026-01-10');   // (the Monday after a make-up Saturday)
+});
+
+test('2030: Vietnamese Tết is 02-02 (02-01 to 02-05 are Tet holidays)', () => {
+  assert.equal(TET[2030], '02-02');
+  for (const d of ['2030-02-01', '2030-02-02', '2030-02-03', '2030-02-04', '2030-02-05']) {
+    assert.equal(holidayOf(D(d)), 'tet', d);
+  }
 });

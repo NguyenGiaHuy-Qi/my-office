@@ -23,9 +23,16 @@ test('rejects cycles, unknown dependency ids, unsupported providers, and unsafe 
   assert.equal(h.engine.create(plan([{ id: 'a', dependsOn: ['b'] }, { id: 'b', dependsOn: ['a'] }])).code, 'cycle');
   assert.equal(h.engine.create(plan([{ id: 'a', dependsOn: ['missing'] }])).code, 'invalidTask');
   assert.equal(h.engine.create(plan([{ id: 'a', provider: 'cursor' }])).code, 'invalidTask');
+  for (const p of ['codex-cli', 'antigravity']) assert.equal(h.engine.create(plan([{ id: 'a', provider: p, expectedArtifacts: ['result.txt'] }])).ok, true, p);
+  for (const p of ['antigravity', 'gemini']) {
+    const res = h.engine.create(plan([{ id: `ok-${p}`, provider: p }]));
+    assert.equal(res.ok, true);
+    assert.equal(res.workflow.tasks[0].provider, 'antigravity');
+  }
   assert.equal(h.engine.create(plan([{ id: 'absolute', provider: 'codex-cli', expectedArtifacts: ['C:\\outside.txt'] }])).code, 'invalidTask');
   assert.equal(h.engine.create(plan([{ id: 'traversal', provider: 'codex-cli', expectedArtifacts: ['../outside.txt'] }])).code, 'invalidTask');
-  assert.equal(h.engine.create(plan([{ id: 'git-artifact', provider: 'claude', expectedArtifacts: ['.git/config'] }])).code, 'invalidTask');
+  assert.equal(h.engine.create(plan([{ id: 'claude', provider: 'claude', expectedArtifacts: ['result.txt'] }])).code, 'invalidTask');
+  assert.equal(h.engine.create(plan([{ id: 'git-artifact', provider: 'codex-cli', expectedArtifacts: ['.git/config'] }])).code, 'invalidTask');
 });
 
 test('persists an exclusive task claim before dispatch and rejects a second scheduler owner', async (t) => {
@@ -141,14 +148,14 @@ test('maxAttempts=2 prevents a third provider dispatch after repeated scheduler 
 
 test('provider events persist run, workspace, process, output and terminal evidence', async (t) => {
   const h = await setup(t);
-  const made = h.engine.create(plan([{ id: 'claude-task', provider: 'claude-code' }]));
+  const made = h.engine.create(plan([{ id: 'claude-task', provider: 'claude' }]));
   h.engine.start(made.workflow.id); await flush();
   const task = h.engine.get(made.workflow.id).tasks[0];
   const startedAt = Date.now() - 20;
   assert.equal(h.engine.providerChanged({ id: 'claude-run-1', workflowId: made.workflow.id, taskId: task.id, dispatchId: task.dispatchId,
-    provider: 'claude-code', status: 'running', processStatus: 'running', pid: 77, startedAt, worktreePath: 'C:/tmp/claude-wt', branch: 'myoffice/test' }), true);
+    provider: 'claude', status: 'running', processStatus: 'running', pid: 77, startedAt, worktreePath: 'C:/tmp/claude-wt', branch: 'myoffice/test' }), true);
   assert.equal(h.engine.providerChanged({ id: 'claude-run-1', workflowId: made.workflow.id, taskId: task.id, dispatchId: task.dispatchId,
-    provider: 'claude-code', status: 'completed', processStatus: 'completed', taskStatus: 'success', pid: 77, startedAt,
+    provider: 'claude', status: 'completed', processStatus: 'completed', taskStatus: 'success', pid: 77, startedAt,
     endedAt: startedAt + 15, exitCode: 0, worktreePath: 'C:/tmp/claude-wt', branch: 'myoffice/test', result: 'frontend tests passed', output: 'claude output' }), true);
   const saved = h.engine.get(made.workflow.id).tasks[0];
   assert.equal(saved.status, 'completed');
@@ -223,4 +230,38 @@ test('duplicate provider completion cannot dispatch a task twice', async (t) => 
   await flush();
   assert.deepEqual(h.called, ['a']);
   assert.equal(h.engine.get(made.workflow.id).tasks[0].status, 'completed');
+});
+
+test('providerChanged matches canonical provider aliases and refuses different providers', async (t) => {
+  const h = await setup(t);
+  for (const [given, reported] of [['Claude', 'claude'], ['claude', 'claude'], ['claude', 'claude-code'], ['claude-code', 'claude'], ['codex', 'codex-cli'], ['gemini', 'antigravity']]) {
+    const made = h.engine.create(plan([{ id: 't', provider: given }]));
+    h.engine.start(made.workflow.id); await flush();
+    const task = h.engine.get(made.workflow.id).tasks[0];
+    assert.equal(h.engine.providerChanged({ id: `run-${given}-${reported}`, workflowId: made.workflow.id, taskId: 't', dispatchId: task.dispatchId,
+      provider: reported, status: 'completed', processStatus: 'completed', taskStatus: 'success' }), true);
+    assert.equal(h.engine.get(made.workflow.id).tasks[0].status, 'completed');
+  }
+  const bad = h.engine.create(plan([{ id: 't', provider: 'claude' }]));
+  h.engine.start(bad.workflow.id); await flush();
+  const badTask = h.engine.get(bad.workflow.id).tasks[0];
+  assert.equal(h.engine.providerChanged({ id: 'run-wrong', workflowId: bad.workflow.id, taskId: 't', dispatchId: badTask.dispatchId,
+    provider: 'codex-cli', status: 'completed', processStatus: 'completed', taskStatus: 'success' }), false);
+  assert.equal(h.engine.get(bad.workflow.id).tasks[0].status, badTask.status);
+});
+
+test('a workflow stored by an older version with provider claude still takes its run', async (t) => {
+  const h = await setup(t);
+  const made = h.engine.create(plan([{ id: 't', provider: 'claude' }]));
+  h.engine.dispose();
+  const stored = JSON.parse(await fs.readFile(h.file, 'utf8')); stored.workflows[0].tasks[0].provider = 'claude';
+  await fs.writeFile(h.file, JSON.stringify(stored));
+  const engine = createWorkflows({ file: h.file, dispatch: async (_w, task) => ({ ok: true, runId: 'run-old', dispatchId: task.dispatchId }) });
+  t.after(() => engine.dispose());
+  engine.start(made.workflow.id); await flush();
+  const task = engine.get(made.workflow.id).tasks[0];
+  assert.equal(task.provider, 'claude');
+  assert.equal(engine.providerChanged({ id: 'run-old', workflowId: made.workflow.id, taskId: 't', dispatchId: task.dispatchId,
+    provider: 'claude-code', status: 'completed', processStatus: 'completed', taskStatus: 'success' }), true);
+  assert.equal(engine.get(made.workflow.id).tasks[0].status, 'completed');
 });

@@ -14,9 +14,9 @@ const at = (y, md) => new Date(`${y}-${md}T12:00:00`);
 const plus = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const weekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 
-// the lunar new year's day (mùng 1 Tết) by the Vietnamese calendar (UTC+7: in 2027 it is a day before China's), and
+// the lunar new year's day (mùng 1 Tết) by the Vietnamese calendar (UTC+7: in 2027 and 2030 it is a day before China's), and
 // Giỗ Tổ (10/3 âm lịch)
-export const TET = { 2026: '02-17', 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03', 2031: '01-23', 2032: '02-11', 2033: '01-31' };
+export const TET = { 2026: '02-17', 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-02', 2031: '01-23', 2032: '02-11', 2033: '01-31' };
 const HUNG = { 2026: '04-26', 2027: '04-16', 2028: '04-04', 2029: '04-23', 2030: '04-12', 2031: '04-01', 2032: '04-19', 2033: '04-09' };
 
 /* The years the Government has announced: the five days of Tết and the day beside 2/9 (the rest is in the law).

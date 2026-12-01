@@ -8,6 +8,11 @@ const ACTIVE = new Set(['dispatching', 'running']);
 const CLAIMED = new Set(['queued', 'dispatching', 'running']);
 const UNSUCCESSFUL = new Set(['failed', 'cancelled', 'timeout', 'interrupted', 'incomplete', 'blocked']);
 const PROVIDERS = new Set(['claude', 'claude-code', 'codex-cli', 'codex', 'antigravity', 'gemini']);
+const PROVIDER_ALIASES = { codex: 'codex-cli', claude: 'claude-code', gemini: 'antigravity' };
+const normalizeProvider = (v, fallback = '') => {
+  const p = String(v || fallback).toLowerCase();
+  return PROVIDER_ALIASES[p] || p;
+};
 const clip = (v, n) => redact(String(v ?? '').trim()).slice(0, n);
 const active = (t) => ACTIVE.has(t.status);
 
@@ -251,10 +256,7 @@ export function createWorkflows({ file, maxConcurrent = 2, dispatch = async () =
     if (!String(name || '').trim() || !Array.isArray(tasks) || !tasks.length || tasks.length > 40) return { ok: false, code: 'invalidWorkflow' };
     const normalized = tasks.map((t, i) => {
       const id = String(t.id || `task-${i + 1}`).slice(0, 80);
-      let provider = String(t.provider || 'antigravity').toLowerCase();
-      if (provider === 'codex') provider = 'codex-cli';
-      if (provider === 'claude') provider = 'claude-code';
-      if (provider === 'gemini') provider = 'antigravity';
+      const provider = normalizeProvider(t.provider, 'antigravity');
       const expectedArtifacts = t.expectedArtifacts === undefined ? [] : Array.isArray(t.expectedArtifacts) && t.expectedArtifacts.every((x) => typeof x === 'string')
         ? [...new Set(t.expectedArtifacts.map((x) => x.trim()))] : null;
       return { id, title: clip(t.title || `Task ${i + 1}`, 120), description: clip(t.description, 4000), provider, expectedArtifacts,
@@ -267,6 +269,7 @@ export function createWorkflows({ file, maxConcurrent = 2, dispatch = async () =
     const idsFinal = new Set(normalized.map((t) => t.id));
     if (idsFinal.size !== normalized.length || normalized.some((t) => !t.title || !PROVIDERS.has(t.provider) || t.expectedArtifacts === null
       || t.expectedArtifacts.length > 10 || t.expectedArtifacts.some((p) => !p || path.isAbsolute(p) || /[:\0]/.test(p) || p.split(/[\\/]/).some((part) => part === '..' || part === '.git'))
+      || (t.provider === 'claude-code' && t.expectedArtifacts.length)
       || t.dependsOn.some((d) => !idsFinal.has(d) || d === t.id))) return { ok: false, code: 'invalidTask' };
     if (cycle(normalized)) return { ok: false, code: 'cycle' };
     const at = now(), w = { id: crypto.randomUUID(), name: clip(name, 120), description: clip(description, 1000), status: 'draft',
@@ -304,7 +307,7 @@ export function createWorkflows({ file, maxConcurrent = 2, dispatch = async () =
   function providerChanged(run) {
     if (!run?.workflowId || !run?.taskId || !run.id) return false;
     const w = workflows.get(run.workflowId), t = getTask(w, run.taskId);
-    if (!t || !ACTIVE.has(t.status) || (run.provider && run.provider !== t.provider) || run.dispatchId !== t.dispatchId) return false;
+    if (!t || !ACTIVE.has(t.status) || (run.provider && normalizeProvider(run.provider) !== normalizeProvider(t.provider)) || run.dispatchId !== t.dispatchId) return false;
     const a = currentAttempt(t); if (!a) return false;
     t.runId = t.currentRunId = run.id; t.worktreePath = run.worktreePath || t.worktreePath;
     t.repoRoot = run.repoRoot || t.repoRoot; t.branch = run.branch || t.branch;

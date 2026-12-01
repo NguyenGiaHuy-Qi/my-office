@@ -225,7 +225,7 @@ export async function openTaskSheet(host, { to = null, text = '' } = {}) {
     stopMic?.(); stopMic = null; go.disabled = true; go.textContent = tr('chat.task.sending');
     const pickedSession = pick?.sid && r.sessions.find((s) => s.sid === pick.sid);
     if (mode === 'workflow') {
-      const body = { name: workflowName.value.trim(), dir: pick?.dir || pickedSession?.dir, tasks: workflowRows.map((x) => ({ id: x.id, title: x.title.value.trim(), description: x.description.value.trim(), provider: x.provider.value, expectedArtifacts: x.expected.value.split(',').map((p) => p.trim()).filter(Boolean), dependsOn: [...x.dependsOn] })) };
+      const body = { name: workflowName.value.trim(), dir: pick?.dir || pickedSession?.dir, tasks: workflowRows.map((x) => ({ id: x.id, title: x.title.value.trim(), description: x.description.value.trim(), provider: x.provider.value, expectedArtifacts: x.provider.value === 'codex-cli' ? x.expected.value.split(',').map((p) => p.trim()).filter(Boolean) : [], dependsOn: [...x.dependsOn] })) };
       const made = await fetch(`/api/workflows${q()}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((x) => x.json()).catch(() => null);
       if (made?.ok) {
         const started = await fetch(`/api/workflows/${made.workflow.id}/start${q()}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((x) => x.json()).catch(() => null);

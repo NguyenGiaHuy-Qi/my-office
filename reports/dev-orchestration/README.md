@@ -235,6 +235,22 @@ Spec: [SPEC-T6-bazi.md](SPEC-T6-bazi.md) · patch: [bazi.patch](bazi.patch) · m
 
 Rollback: `git apply -R reports/dev-orchestration/bazi.patch` FIRST (newest), then `secretary-always-on.patch`, then `gender-secretary.patch`; restore the matching `.next-backup-*` and restart.
 
+## T7–T9: safe tests and the workflow fixes (29 Nov – 1 Dec)
+
+| Task | Result |
+| --- | --- |
+| T7 | `npm test` runs the tracked tests only and cannot start codex, claude or agy (`tests/no-provider-cli.mjs`; opt in with `OFFICE_LIVE_CLI=1`). In the repository since 6ad0e94 |
+| T8 | 12 test files wrote to the real checkout (git index, worktrees, `scratch/`, `data/tools`, `monitor-status.json`). They now use throwaway folders. In the repository since 6ad0e94 |
+| T9 | Bugs fixed: (1) `providerChanged` refused every Claude run, because the engine stores `claude-code` and the server reports `claude`; (2) a Claude workflow task with expected files was accepted but never checked; (3) Tết 2030 is 2 February in UTC+7, not the 3rd. The form no longer sends the hidden "expected files" of a non-Codex row. Module map regenerated |
+
+**T9 tests:** commit 6ad0e94 had made `workflows.test.mjs` pass by reporting `claude-code` and replacing the Claude-artifact case, which hid bugs 1 and 2. Both cases are back. With the bugs put back, 3 tests fail. Two of the final tests and the corrected stored-provider value were written by Claude, not Antigravity. Antigravity's second-last turn was cut off by a My Office restart; its changes were complete.
+
+**Checks:** a copy of main ran `npm test` twice: 0 writes to the checkout, 0 provider CLIs, only the 4 files that need `node_modules` failed there, and those pass from main. tsc 0, eslint 0 errors.
+
+**Not checked:** a real Claude workflow end to end, Linux, Node 20, the live page. `loop-hook` (1 s limit) can fail under load. Antigravity tasks with expected files are still accepted unchecked.
+
+Rollback: `git revert` the commit that added this section, then `node scripts/module-map.mjs`.
+
 ## Rollback
 
 Reverse the applied diff: `git apply -R reports/dev-orchestration/dev-orchestration.patch`. For the UI, restore `.next-backup-predev` as `.next` and restart the server.
