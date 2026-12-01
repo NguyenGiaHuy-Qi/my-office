@@ -2,7 +2,8 @@
 // the pavements, the zebras (the traffic stops for you), the shops, the bánh mì cart.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { makeChibi, chibiPose, applyChibiPose } from '../people/chibi-rig.js';
+import { makeChibi, chibiPose, applyChibiPose, disposeChibi } from '../people/chibi-rig.js';
+import { cleanCfg, load as loadWardrobe, mePreset } from '../people/wardrobe.js';
 import { state } from '../core/state.js';
 import { $, HQ, PRO, V2, el, wrapAngle } from '../core/env.js';
 import { camera, controls, fpCam, renderPass, renderer, resize, scene } from '../scene/renderer.js';
@@ -51,8 +52,11 @@ export function blocked(x, z, r = 0.2) {
 }
 export function makeAvatar() {
   // the name only seeds the face, and stays the same in every language so your character looks the same
-  const { root, P } = makeChibi({ name: 'Bạn', look: state.LOOK, shirt: '#F2B33D', hair: '#2B2420', style: 'plain', outfit: 'hoodie', pants: '#33415C' });
-  const tag = el('div', 'tag tag--me'); tag.append(el('i'), document.createTextNode(tr('fp.you'))); tag.firstChild.style.background = '#F2B33D';
+  const me = mePreset(loadWardrobe());
+  const base = { name: 'Bạn', shirt: '#F2B33D', hair: '#2B2420', style: 'plain', outfit: 'hoodie', pants: '#33415C' };
+  const cfg = me ? { ...base, ...cleanCfg(me.cfg), name: 'Bạn', look: state.LOOK } : { ...base, look: state.LOOK };
+  const { root, P } = makeChibi(cfg);
+  const tag = el('div', 'tag tag--me'); tag.append(el('i'), document.createTextNode(tr('fp.you'))); tag.firstChild.style.background = cfg.shirt;
   const t = new CSS2DObject(tag); t.position.set(0, 2.0, 0); root.add(t);
   fp.avatar = root; fp.P = P; fp.tag = t; scene.add(root); showAvatar();
 }
@@ -260,4 +264,18 @@ export function setup() {
     const end = (e) => { if (e.pointerId !== id) return; id = null; fp.joy = null; knob.style.transform = ''; };
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
   })();
+  window.addEventListener('office:wardrobe', () => {
+    if (!fp.avatar) return;
+    const pos = fp.avatar.position.clone();
+    const ry = fp.avatar.rotation.y;
+    scene.remove(fp.avatar);
+    fp.tag?.element?.remove?.();
+    disposeChibi(fp.P);
+    fp.avatar = null;
+    fp.P = null;
+    fp.tag = null;
+    makeAvatar();
+    fp.avatar.position.copy(pos);
+    fp.avatar.rotation.y = ry;
+  });
 }

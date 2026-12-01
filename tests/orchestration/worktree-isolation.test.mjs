@@ -7,6 +7,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { UniversalWorktreeManager } from '../../server/orchestration/workspace/worktree-manager.mjs';
+import { tempRepo } from './temp-repo.mjs';
+
+process.chdir(tempRepo());
 
 console.log('=== TEST 7: WORKTREE ISOLATION TEST ===');
 

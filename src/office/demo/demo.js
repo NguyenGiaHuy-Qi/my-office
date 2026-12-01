@@ -274,6 +274,7 @@ export function applyMsg(d, quiet = false) {
   else if (d.k === 'ai') setAi(d.ai);
   else if (d.k === 'sysauto') { if (!quiet) { toast(d.message, 8000); loadMac(); } }   // (idle sessions closed on the drawer's timer)
   else if (d.k === 'trophies') setTrophies(d.t, quiet ? [] : d.earned || []);
+  else if (d.k === 'antigravity') window.dispatchEvent(new CustomEvent('office:antigravity', { detail: d.e }));
   else if (d.k === 'tenure') setTenure(d);   // (the projects' working lives: a farewell due, one back; people/farewell.js)
   else if (d.k === 'vi') relabel(d.from, d.to);
 }

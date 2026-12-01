@@ -29,6 +29,8 @@
 .tag-model[data-family="sonnet"] { background: rgba(92, 160, 230, .25); color: #A9D0F7; }
 .tag-model[data-family="haiku"] { background: rgba(96, 196, 140, .25); color: #A6E3C0; }
 .tag-team { margin-left: 2px; padding: 2px 7px; border-radius: 999px; background: rgba(106, 174, 255, .18); color: #A9CCFF; font-size: 10px; font-weight: 700; }
+.tag-skill { margin-left: 2px; padding: 2px 7px; border-radius: 999px; background: rgba(212, 165, 255, .18); color: #E2C6FF; font-size: 10px; font-weight: 700; }
+.tag-skill[data-status="planned"] { background: rgba(242, 181, 68, .16); color: #F4CE82; }
 .tag { transition: margin-top .2s ease-out, opacity .2s; }
 .bubble { transition: opacity .2s, margin-bottom .2s ease-out; }
 .bubble--wait .b-ico { background: var(--amber-soft); color: var(--amber); }

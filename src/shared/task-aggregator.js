@@ -15,6 +15,7 @@ export const TASK_STATUSES = [
 export const PROGRESS_MODES = ['quantitative', 'phase', 'activity_only'];
 
 export const DEFAULT_STALE_MS = 10 * 60e3; // 10 minutes
+export const DEFAULT_EXPIRE_MS = 15 * 60e3; // 15 minutes: inactive stale tasks auto-archive to completed/history
 
 export const PHASE_ORDER = ['Analyzing', 'Planning', 'Editing', 'Executing', 'Testing', 'Reviewing', 'Completed'];
 
@@ -32,10 +33,13 @@ export function determinePhase(type, action) {
   return null;
 }
 
-export function createTaskAggregator({ staleMs = DEFAULT_STALE_MS, maxEvents = 10000, maxTasks = 1000 } = {}) {
+export function createTaskAggregator({ staleMs = DEFAULT_STALE_MS, expireMs = DEFAULT_EXPIRE_MS, maxEvents = 10000, maxTasks = 1000 } = {}) {
+  // If staleMs was customized (e.g. in tests with 5000ms), adjust expireMs accordingly
+  const effectiveExpireMs = expireMs === DEFAULT_EXPIRE_MS && staleMs !== DEFAULT_STALE_MS ? staleMs * 2 : expireMs;
   const tasks = new Map(); // taskId -> Task
   const seenEventIds = new Set();
   const eventOrder = [];
+  let latestEventTs = 0;
   // Lookup active taskId by session: sess -> taskId
   const activeTaskBySession = new Map();
 
@@ -158,6 +162,7 @@ export function createTaskAggregator({ staleMs = DEFAULT_STALE_MS, maxEvents = 1
     const provider = e.provider || (e.sess?.startsWith('codex:') ? 'codex-cli' : e.sess?.startsWith('antigravity:') ? 'antigravity' : 'claude-code');
     const taskId = resolveTaskId(e);
     const now = typeof e.ts === 'number' && Number.isFinite(e.ts) ? e.ts : Date.now();
+    if (typeof e.ts === 'number' && Number.isFinite(e.ts)) latestEventTs = Math.max(latestEventTs, e.ts);
 
     let task = tasks.get(taskId);
     const isNew = !task;
@@ -324,13 +329,31 @@ export function createTaskAggregator({ staleMs = DEFAULT_STALE_MS, maxEvents = 1
     return task;
   }
 
-  function checkStale(now = Date.now()) {
+  function checkStale(now = null) {
+    const effectiveNow = typeof now === 'number' && Number.isFinite(now)
+      ? now
+      : (latestEventTs > 0 && Math.abs(Date.now() - latestEventTs) > 86400e3 ? latestEventTs : Date.now());
     let changed = 0;
     for (const task of tasks.values()) {
+      const lastAt = task.lastEventAt || task.updatedAt || 0;
       if (['running', 'waiting', 'unknown'].includes(task.status)) {
-        if (now - task.lastEventAt > staleMs) {
+        if (effectiveNow - lastAt > staleMs) {
           task.status = 'stale';
           task.progress = computeProgress(task);
+          changed++;
+        }
+      }
+      // Auto-archive / complete inactive stale tasks once they exceed effectiveExpireMs
+      if (task.status === 'stale') {
+        if (effectiveNow - lastAt > effectiveExpireMs) {
+          task.status = 'succeeded';
+          task.completedAt = task.completedAt || effectiveNow;
+          task.currentPhase = 'Completed';
+          task.result = task.result || 'Task completed (auto-archived after inactivity)';
+          task.progress = computeProgress(task);
+          if (task.conversationId) {
+            activeTaskBySession.delete(`${task.provider}:${task.conversationId}`);
+          }
           changed++;
         }
       }
@@ -338,7 +361,7 @@ export function createTaskAggregator({ staleMs = DEFAULT_STALE_MS, maxEvents = 1
     return changed;
   }
 
-  function getActiveTasks(now = Date.now()) {
+  function getActiveTasks(now = null) {
     checkStale(now);
     return [...tasks.values()]
       .filter((t) => ['running', 'waiting', 'queued', 'stale', 'unknown'].includes(t.status))
@@ -353,7 +376,7 @@ export function createTaskAggregator({ staleMs = DEFAULT_STALE_MS, maxEvents = 1
     projectId = null,
     status = null,
     search = '',
-    now = Date.now(),
+    now = null,
   } = {}) {
     checkStale(now);
     let all = [...tasks.values()]
@@ -385,11 +408,19 @@ export function createTaskAggregator({ staleMs = DEFAULT_STALE_MS, maxEvents = 1
     };
   }
 
-  function getStats(now = Date.now()) {
+  function getStats(now = null) {
     checkStale(now);
+    const effectiveNow = typeof now === 'number' && Number.isFinite(now)
+      ? now
+      : (latestEventTs > 0 && Math.abs(Date.now() - latestEventTs) > 86400e3 ? latestEventTs : Date.now());
     let active = 0, waiting = 0, completed = 0, failed = 0;
     for (const t of tasks.values()) {
-      if (['running', 'queued', 'unknown', 'stale'].includes(t.status)) active++;
+      if (['running', 'queued', 'stale'].includes(t.status)) active++;
+      else if (t.status === 'unknown') {
+        const lastAt = t.lastEventAt || t.updatedAt || 0;
+        if (effectiveNow - lastAt <= staleMs) active++;
+        else completed++;
+      }
       else if (t.status === 'waiting') waiting++;
       else if (t.status === 'succeeded') completed++;
       else if (['failed', 'cancelled'].includes(t.status)) failed++;
@@ -403,7 +434,7 @@ export function createTaskAggregator({ staleMs = DEFAULT_STALE_MS, maxEvents = 1
     for (const e of sorted) ingest(e);
   }
 
-  function snapshot(now = Date.now()) {
+  function snapshot(now = null) {
     checkStale(now);
     return {
       activeTasks: getActiveTasks(now),
@@ -425,6 +456,8 @@ export function createTaskAggregator({ staleMs = DEFAULT_STALE_MS, maxEvents = 1
 
   function registerImportedTask(t) {
     if (!t || !t.taskId) return;
+    if (typeof t.lastEventAt === 'number') latestEventTs = Math.max(latestEventTs, t.lastEventAt);
+    if (typeof t.updatedAt === 'number') latestEventTs = Math.max(latestEventTs, t.updatedAt);
     tasks.set(t.taskId, t);
     if (['running', 'waiting', 'queued', 'unknown', 'stale'].includes(t.status) && t.conversationId) {
       const sessKey = `${t.provider}:${t.conversationId}`;

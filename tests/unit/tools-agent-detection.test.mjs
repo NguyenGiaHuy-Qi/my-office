@@ -22,7 +22,7 @@ describe('Host Agent Detection & Accurate Independent Statuses', () => {
     assert.equal(probe.error, null);
   });
 
-  it('detects Claude Code with honest functional verification and evidence', () => {
+  it('detects Claude Code with honest functional verification and evidence', { skip: process.env.OFFICE_LIVE_CLI !== '1' && 'needs the real provider CLIs: set OFFICE_LIVE_CLI=1' }, () => {
     const res = claudeAdapter.detectAgent();
     assert.equal(res.agent_id, 'claude-code');
     assert.ok(res.statuses.includes('SUPPORTED'));
@@ -39,7 +39,7 @@ describe('Host Agent Detection & Accurate Independent Statuses', () => {
     }
   });
 
-  it('detects Codex CLI with honest functional verification and evidence', () => {
+  it('detects Codex CLI with honest functional verification and evidence', { skip: process.env.OFFICE_LIVE_CLI !== '1' && 'needs the real provider CLIs: set OFFICE_LIVE_CLI=1' }, () => {
     const res = codexCliAdapter.detectAgent();
     assert.equal(res.agent_id, 'codex-cli');
     assert.ok(res.statuses.includes('SUPPORTED'));
@@ -60,7 +60,13 @@ describe('Host Agent Detection & Accurate Independent Statuses', () => {
     const pluginsDir = path.join(tmp, 'plugins');
     fs.mkdirSync(pluginsDir, { recursive: true });
 
-    const res = codexAppAdapter.detectAgent({ codexAppHome: tmp });
+    // Isolate from the host: a real Codex App install (WindowsApps, Program Files) would make this DETECTED
+    const saved = { LOCALAPPDATA: process.env.LOCALAPPDATA, ProgramFiles: process.env.ProgramFiles };
+    process.env.LOCALAPPDATA = tmp; process.env.ProgramFiles = tmp;
+    let res;
+    try { res = codexAppAdapter.detectAgent({ codexAppHome: tmp }); } finally {
+      for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
     assert.equal(res.agent_id, 'codex-app');
     assert.ok(res.statuses.includes('SUPPORTED'));
     assert.ok(res.statuses.includes('CONFIGURED'));

@@ -45,6 +45,8 @@ const quarterOf = (d) => tr('life.drill.quarters', null, 'list')[Math.floor(d.ge
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* storage blocked */ } return null; };
 /** whether the drill is on (Settings → More) */
 export const drillOn = () => store(KEY) !== 'off';
+/** whether a fire drill is currently active */
+export const drillActive = () => !!D;
 /** today is the quarter's first working day (the drill's day) */
 export const drillDay = (d = officeNow()) => isWorkday(d) && dayKey(quarterStart(d)) === dayKey(d);
 function say(w, key, vars, ms = 3500) { const text = tr(`life.drill.${key}`, vars); w.say('idle', text); setTimeout(() => { if (w.lastSay?.text === text) w.hush(); }, ms); return text; }

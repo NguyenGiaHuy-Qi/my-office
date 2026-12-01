@@ -365,7 +365,7 @@ export function setup() {
           });
         });
       }
-    })({ name: tr('people.staff.receptionist'), shirt: '#D97757', hair: '#1E1E24', style: 'ponytail', acc: null, outfit: 'shirt', pants: '#2B2F36', shoes: '#1B1B1E' }, '__reception');
+    })({ name: tr('people.staff.receptionist'), gender: 'female', shirt: '#D97757', hair: '#1E1E24', style: 'ponytail', acc: null, outfit: 'shirt', pants: '#2B2F36', shoes: '#1B1B1E' }, '__reception');
   }
 
   // the courier: an orange jacket and cap; twice a day, at a minute of its own each day
@@ -377,7 +377,7 @@ export function setup() {
       if (this.day !== day) { this.day = day; const h = hash(day); this.slots = [600 + (h % 100), 870 + ((h >>> 8) % 110)].map((at) => ({ at, done: m > at + 5 })); }
       for (const s of this.slots) if (!s.done && m >= s.at) { if (m > s.at + 120 || sendParcel()) s.done = true; break; }
     }
-  })({ name: tr('people.staff.shipper'), shirt: '#EE4D2D', hair: '#2B2B2B', style: 'plain', acc: 'cap', outfit: 'shirt', pants: '#2B2F36', shoes: '#1B1B1E' }, '__courier');
+  })({ name: tr('people.staff.shipper'), gender: 'male', shirt: '#EE4D2D', hair: '#2B2B2B', style: 'plain', acc: 'cap', outfit: 'shirt', pants: '#2B2F36', shoes: '#1B1B1E' }, '__courier');
 
   // the cleaner: light-blue uniform, hair in a bun
   cleaner = new (class extends Staff {
@@ -386,7 +386,7 @@ export function setup() {
       const m = minutes();
       if (cleanDay !== today() && m >= CLEAN_FROM && m < CLEAN_TO) startCleaning();
     }
-  })({ name: tr('people.staff.cleaner'), shirt: '#6FA8D6', hair: '#2B2B2B', style: 'bun', acc: null, outfit: 'shirt', pants: '#3B5F86', shoes: '#3A3A40' }, '__cleaner');
+  })({ name: tr('people.staff.cleaner'), gender: 'female', shirt: '#6FA8D6', hair: '#2B2B2B', style: 'bun', acc: null, outfit: 'shirt', pants: '#3B5F86', shoes: '#3A3A40' }, '__cleaner');
   cleaner.root.add(mopHand);
 }
 export const staff = () => ({ receptionist, cleaner, courier, delivery, strips, bin: { spot: BIN_SPOT, level: heap?.scale.y ?? 0 } });

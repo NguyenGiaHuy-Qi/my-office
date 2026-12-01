@@ -75,12 +75,13 @@ test('start creates a dedicated worktree and uses only workspace-write', async (
   assert.ok(!h.calls[0].argv.includes('danger-full-access'));
 });
 
-test('dirty repositories fail without spawning or changing the checkout', async (t) => {
+test('dirty repositories still start from a worktree and leave the checkout alone', async (t) => {
   const h = await setup({ dirty: true }); t.after(() => fs.rm(h.dataDir, { recursive: true, force: true }));
   const result = await h.runner.start({ dir: h.project, text: 'task' });
-  assert.equal(result.code, 'dirtyRepository');
-  assert.equal(h.calls.length, 0);
-  assert.equal(result.run.status, 'failed');
+  assert.equal(result.ok, true);
+  assert.equal(result.run.status, 'running');
+  assert.equal(h.calls.length, 1);
+  assert.ok(result.run.worktreePath.startsWith(h.worktreeRoot));
 });
 
 test('spawn throws become failed terminal runs', async (t) => {

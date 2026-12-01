@@ -34,13 +34,44 @@ export default async function TopBar() {
         </div>
         <button id="btn-mac" className="tb-btn mac-pill" type="button" data-level="normal" title={t('ui.topBar.macTitle')}><i className="lvl"></i><span className="mp-label">{t('ui.topBar.mac')}</span><span className="mp-val" id="mac-mini">{t('ui.topBar.measuring')}</span><span className="mp-bar"><b id="ml-ram"></b></span><i className="mp-tip" id="mac-tip" hidden></i></button>
         <button id="btn-chat" className="tb-btn tb-chat" type="button" aria-pressed="false" title={t('chat.openTitle')}><span data-icon="chat"></span><span className="lbl">{t('chat.open')}</span><i className="tb-badge" id="chat-badge" hidden></i></button>
-        <button id="btn-replay" className="tb-btn" type="button" aria-pressed="false" title={t('ui.topBar.replayTitle')}><span data-icon="rewind"></span><span className="lbl">{t('ui.topBar.replay')}</span></button>
-        <button id="btn-control" className="tb-btn" type="button" aria-pressed="false" title="Agent Control Center"><span data-icon="terminal"></span><span className="lbl">Control</span></button>
-        <button id="btn-orch-workspace" className="tb-btn" type="button" aria-pressed="false" title="Multi-Agent Orchestration"><span data-icon="git"></span><span className="lbl">Orchestration</span></button>
-        <button id="btn-autonomous-workspace" className="tb-btn" type="button" aria-pressed="false" title="Autonomous Operations"><span data-icon="shield"></span><span className="lbl">Autonomous</span></button>
-        <button id="btn-reliability-workspace" className="tb-btn" type="button" aria-pressed="false" title="Production Reliability &amp; Observability"><span data-icon="activity"></span><span className="lbl">Reliability</span></button>
-        <button id="btn-antigravity" className="tb-btn" type="button" aria-pressed="false" title="Antigravity Control Center"><span data-icon="rocket"></span><span className="lbl">Antigravity</span></button>
-        <button id="btn-tools" className="tb-btn" type="button" aria-pressed="false" title="AI Tools"><span data-icon="wrench"></span><span className="lbl">AI Tools</span></button>
+        <button id="btn-dev" className="tb-btn" type="button" aria-pressed="false" title={t('ui.topBar.devTitle')}><span data-icon="sparkle"></span><span className="lbl">{t('ui.topBar.dev')}</span></button>
+        <div className="pop-wrap">
+          <button id="btn-more" className="tb-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="pop-more" aria-pressed="false" title={t('ui.topBar.moreTitle')}><span data-icon="more"></span><span className="lbl">{t('ui.topBar.more')}</span></button>
+          <div className="pop pop-more" id="pop-more" hidden role="menu" aria-label={t('ui.topBar.more')}>
+            <button id="btn-antigravity" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+              <span data-icon="rocket"></span>
+              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.antigravity.name')}</b><small>{t('ui.topBar.menu.antigravity.desc')}</small></span>
+            </button>
+            <button id="btn-control" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+              <span data-icon="terminal"></span>
+              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.control.name')}</b><small>{t('ui.topBar.menu.control.desc')}</small></span>
+            </button>
+            <button id="btn-orch-workspace" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+              <span data-icon="users"></span>
+              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.orchestration.name')}</b><small>{t('ui.topBar.menu.orchestration.desc')}</small></span>
+            </button>
+            <button id="btn-autonomous-workspace" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+              <span data-icon="shield"></span>
+              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.autonomous.name')}</b><small>{t('ui.topBar.menu.autonomous.desc')}</small></span>
+            </button>
+            <button id="btn-reliability-workspace" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+              <span data-icon="chart"></span>
+              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.reliability.name')}</b><small>{t('ui.topBar.menu.reliability.desc')}</small></span>
+            </button>
+            <button id="btn-tools" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+              <span data-icon="plug"></span>
+              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.tools.name')}</b><small>{t('ui.topBar.menu.tools.desc')}</small></span>
+            </button>
+            <button id="btn-replay" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+              <span data-icon="rewind"></span>
+              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.replay.name')}</b><small>{t('ui.topBar.menu.replay.desc')}</small></span>
+            </button>
+            <button id="btn-studio" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+              <span data-icon="smile"></span>
+              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.studio.name')}</b><small>{t('ui.topBar.menu.studio.desc')}</small></span>
+            </button>
+          </div>
+        </div>
         <div className="pop-wrap">
           <button id="btn-look" className="tb-btn" type="button" aria-expanded="false" aria-controls="pop-look" title={t('ui.topBar.settingsTitle')}><span data-icon="gear"></span><span className="lbl">{t('ui.topBar.settings')}</span></button>
           <SettingsPanel />

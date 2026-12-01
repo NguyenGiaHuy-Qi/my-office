@@ -9,6 +9,7 @@ import { BaseAgentAdapter, killProcessTree } from '../../server/orchestration/ad
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
+import { tempDir } from './temp-repo.mjs';
 
 console.log('=== TEST 11: PROCESS CANCELLATION TEST ===');
 
@@ -43,7 +44,7 @@ assert.equal(stillAlive, false, 'Process tree must be terminated');
 
 // 2. Test Workflow Task Cancellation
 console.log('\n--- 2. Testing Workflow Task Cancellation ---');
-const testDir = path.resolve(process.cwd(), 'scratch', 'test-cancellation');
+const testDir = tempDir();
 fs.mkdirSync(testDir, { recursive: true });
 const storeFile = path.join(testDir, 'workflows.json');
 try { fs.unlinkSync(storeFile); } catch {}

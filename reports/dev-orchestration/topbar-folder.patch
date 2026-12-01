@@ -1,0 +1,1224 @@
+diff --git a/server/antigravity/api.mjs b/server/antigravity/api.mjs
+index eeda16d..5d4fa60 100644
+--- a/server/antigravity/api.mjs
++++ b/server/antigravity/api.mjs
+@@ -1,6 +1,7 @@
+ // /api/antigravity/* — loopback-only, token-authorized. State-changing calls also need same-origin + JSON body,
+ // matching the other office routes. Claude Code (or any local agent) delegates work by POSTing here.
+ import { BEST_AVAILABLE, DEFAULT_RANK, selectModel } from './model-selection.mjs';
++import { pickFolder as defaultPickFolder } from './folder-picker.mjs';
+ 
+ const CODE_STATUS = {
+   notFound: 404,
+@@ -10,12 +11,13 @@ const CODE_STATUS = {
+   badState: 409,
+   modelUnavailable: 409,
+   approvalRequired: 428,
++  unsupported: 501,
+   noCli: 503,
+   noApp: 503,
+   noModels: 503,
+ };
+ 
+-export async function handleAntigravityRoutes(req, res, { url, provider, pipeline, modelConfig = null, models = null, isLoopback = () => true, sameOriginOf = () => true, authorized = () => true, readJson = async () => ({}), json } = {}) {
++export async function handleAntigravityRoutes(req, res, { url, provider, pipeline, modelConfig = null, models = null, pickFolder = defaultPickFolder, isLoopback = () => true, sameOriginOf = () => true, authorized = () => true, readJson = async () => ({}), json } = {}) {
+   const p = url.pathname, m = req.method;
+   if (!p.startsWith('/api/antigravity')) return false;
+   if (!authorized(req, url) || !isLoopback(req)) { json(res, 403, { ok: false, error: 'forbidden' }); return true; }
+@@ -60,6 +62,7 @@ export async function handleAntigravityRoutes(req, res, { url, provider, pipelin
+     if (m === 'POST' && p === '/api/antigravity/remote-control/start') return ok(await provider.remoteControlStart({ approved: body.approved === true, name: body.name || null, sessionScoped: body.sessionScoped !== false }));
+     if (m === 'POST' && p === '/api/antigravity/remote-control/stop') return ok(await provider.remoteControlStop({ approved: body.approved === true }));
+     if (m === 'POST' && p === '/api/antigravity/app/open') return ok(await provider.openApp());
++    if (m === 'POST' && p === '/api/antigravity/pick-folder') return ok(await pickFolder({ initial: body.initial }));
+     if (pipeline) {
+       if (m === 'GET' && p === '/api/antigravity/pipelines') return ok({ pipelines: pipeline.list() });
+       if (m === 'POST' && p === '/api/antigravity/pipelines') {
+diff --git a/server/antigravity/folder-picker.mjs b/server/antigravity/folder-picker.mjs
+new file mode 100644
+index 0000000..b213d9c
+--- /dev/null
++++ b/server/antigravity/folder-picker.mjs
+@@ -0,0 +1,127 @@
++// Native OS folder picker dialog invoked locally via constant OS scripts (no user input interpolated).
++import { execFile } from 'node:child_process';
++import fs from 'node:fs';
++import path from 'node:path';
++
++let picking = false;
++
++const WIN_SCRIPT = [
++  '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
++  'Add-Type -AssemblyName System.Windows.Forms',
++  '$d = New-Object System.Windows.Forms.FolderBrowserDialog',
++  '$d.ShowNewFolderButton = $true',
++  '$init = $env:MYOFFICE_PICK_INITIAL',
++  'if ($init -and (Test-Path -LiteralPath $init -PathType Container)) { $d.SelectedPath = $init }',
++  '$f = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }',
++  'if ($d.ShowDialog($f) -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.SelectedPath) }',
++  '$f.Dispose()',
++].join('; ');
++
++const MAC_SCRIPT = [
++  'on run argv',
++  '  set p to ""',
++  '  if (count of argv) > 0 then set p to item 1 of argv',
++  '  if p is not "" then',
++  '    try',
++  '      return POSIX path of (choose folder default location (POSIX file p))',
++  '    end try',
++  '  end if',
++  '  return POSIX path of (choose folder)',
++  'end run',
++].join('\n');
++
++const fail = (message, code) => Object.assign(new Error(message), { code });
++
++function defaultExec(cmd, args, opts = {}) {
++  return new Promise((resolve, reject) => {
++    execFile(cmd, args, { windowsHide: true, timeout: 300_000, ...opts }, (err, stdout, stderr) => {
++      if (err) {
++        err.stdout = stdout;
++        err.stderr = stderr;
++        reject(err);
++        return;
++      }
++      resolve({ stdout: String(stdout ?? ''), stderr: String(stderr ?? ''), code: 0 });
++    });
++  });
++}
++
++function readResult(res) {
++  if (typeof res === 'string') return res;
++  if (res && typeof res === 'object') return String(res.stdout ?? '');
++  return '';
++}
++
++function buildResult(chosen) {
++  if (!chosen) return { cancelled: true, path: null, isGitRepo: false };
++  return { cancelled: false, path: chosen, isGitRepo: fs.existsSync(path.join(chosen, '.git')) };
++}
++
++function sanitizeInitial(initial) {
++  if (typeof initial !== 'string') return '';
++  return initial.replace(/\0/g, '').trim();
++}
++
++export async function pickFolder({ initial, platform = process.platform, timeoutMs = 300_000, exec = defaultExec } = {}) {
++  if (picking) throw fail('Folder picker is already open.', 'busy');
++  picking = true;
++  try {
++    const init = sanitizeInitial(initial);
++
++    if (platform === 'win32') {
++      const env = { ...process.env, MYOFFICE_PICK_INITIAL: init };
++      let res;
++      try {
++        res = await exec('powershell.exe', ['-NoProfile', '-STA', '-NonInteractive', '-Command', WIN_SCRIPT], { env, timeout: timeoutMs });
++      } catch (err) {
++        if (err?.code === 'ENOENT') throw fail('PowerShell is not available to show the folder picker.', 'unsupported');
++        throw err;
++      }
++      return buildResult(readResult(res).trim());
++    }
++
++    if (platform === 'darwin') {
++      const safeArg = init && !init.startsWith('-') ? [init] : [];
++      let res;
++      try {
++        res = await exec('osascript', ['-e', MAC_SCRIPT, ...safeArg], { timeout: timeoutMs });
++      } catch (err) {
++        if (err?.code === 'ENOENT') throw fail('osascript is not available to show the folder picker.', 'unsupported');
++        if (Number(err?.code) === 1 || /User canceled|-128/i.test(String(err?.stderr || err?.message || ''))) {
++          return buildResult('');
++        }
++        throw err;
++      }
++      return buildResult(readResult(res).trim());
++    }
++
++    if (platform === 'linux') {
++      const zenityArgs = ['--file-selection', '--directory', '--title=Select project folder'];
++      if (init) zenityArgs.push(`--filename=${init.endsWith('/') ? init : `${init}/`}`);
++      let res;
++      try {
++        res = await exec('zenity', zenityArgs, { timeout: timeoutMs });
++      } catch (err) {
++        if (err?.code === 'ENOENT') {
++          const kdArgs = init && !init.startsWith('-') ? ['--getexistingdirectory', init] : ['--getexistingdirectory', '.'];
++          try {
++            res = await exec('kdialog', kdArgs, { timeout: timeoutMs });
++          } catch (err2) {
++            if (err2?.code === 'ENOENT') throw fail('No folder picker dialog tool found (install zenity or kdialog).', 'unsupported');
++            if (Number(err2?.code) === 1) return buildResult('');
++            throw err2;
++          }
++        } else if (Number(err?.code) === 1) {
++          return buildResult('');
++        } else {
++          throw err;
++        }
++      }
++      return buildResult(readResult(res).trim());
++    }
++
++    throw fail(`Folder picker is not supported on platform: ${platform}`, 'unsupported');
++  } finally {
++    picking = false;
++  }
++}
+diff --git a/src/components/office/AntigravityDrawer.tsx b/src/components/office/AntigravityDrawer.tsx
+index a43134c..88205ac 100644
+--- a/src/components/office/AntigravityDrawer.tsx
++++ b/src/components/office/AntigravityDrawer.tsx
+@@ -48,9 +48,13 @@ export default function AntigravityDrawer() {
+ 
+         <div className="agy-pane" id="agy-pane-run" hidden>
+           <form id="agy-run-form" className="tools-section agy-form">
+-            <label>Project folder (a git repository; the task runs in its own worktree)
+-              <input name="dir" type="text" required autoComplete="off" placeholder="D:\\path\\to\\repo" />
+-            </label>
++            <div className="dev-dir-field">
++              <label htmlFor="agy-run-dir">Project folder (a git repository; the task runs in its own worktree)</label>
++              <div className="dev-dir-row">
++                <input id="agy-run-dir" name="dir" type="text" required autoComplete="off" placeholder={'D:\\path\\to\\repo'} />
++                <button type="button" className="tb-btn dev-pick-btn" data-pick-for="agy-run-dir" title="Pick folder" aria-label="Pick project folder"><span data-icon="folder"></span></button>
++              </div>
++            </div>
+             <label>Execution profile
+               <select name="profile" defaultValue="autonomous">
+                 <option value="autonomous">Autonomous CLI</option>
+@@ -81,7 +85,13 @@ export default function AntigravityDrawer() {
+         <div className="agy-pane" id="agy-pane-pipelines" hidden>
+           <form id="agy-pipe-form" className="tools-section agy-form">
+             <b>Claude → Antigravity → Codex pipeline</b>
+-            <label>Project folder <input name="dir" type="text" required autoComplete="off" /></label>
++            <div className="dev-dir-field">
++              <label htmlFor="agy-pipe-dir">Project folder</label>
++              <div className="dev-dir-row">
++                <input id="agy-pipe-dir" name="dir" type="text" required autoComplete="off" placeholder={'D:\\path\\to\\repo'} />
++                <button type="button" className="tb-btn dev-pick-btn" data-pick-for="agy-pipe-dir" title="Pick folder" aria-label="Pick project folder"><span data-icon="folder"></span></button>
++              </div>
++            </div>
+             <label>Master task <textarea name="masterTask" rows={4} required></textarea></label>
+             <label>Test command (optional, runs in each worktree) <input name="testCommand" type="text" autoComplete="off" placeholder="node --test" /></label>
+             <button type="submit" className="tb-btn">Start pipeline</button>
+diff --git a/src/components/office/DevDrawer.tsx b/src/components/office/DevDrawer.tsx
+index 111baf7..8177405 100644
+--- a/src/components/office/DevDrawer.tsx
++++ b/src/components/office/DevDrawer.tsx
+@@ -46,9 +46,13 @@ export default function DevDrawer() {
+             <label htmlFor="dev-master-task">Description (master task)
+               <textarea id="dev-master-task" name="masterTask" rows={4} required placeholder="Describe the task, goals, and constraints..."></textarea>
+             </label>
+-            <label htmlFor="dev-dir">Project folder (git repository; isolated worktrees will be created)
+-              <input id="dev-dir" name="dir" type="text" required autoComplete="off" placeholder="D:\\path\\to\\repo" />
+-            </label>
++            <div className="dev-dir-field">
++              <label htmlFor="dev-dir">Project folder (git repository; isolated worktrees will be created)</label>
++              <div className="dev-dir-row">
++                <input id="dev-dir" name="dir" type="text" required autoComplete="off" placeholder={'D:\\path\\to\\repo'} />
++                <button type="button" className="tb-btn dev-pick-btn" data-pick-for="dev-dir" title="Pick folder" aria-label="Pick project folder"><span data-icon="folder"></span></button>
++              </div>
++            </div>
+             <label htmlFor="dev-criteria">Acceptance criteria (one per line)
+               <textarea id="dev-criteria" name="acceptanceCriteria" rows={4} placeholder="One acceptance criterion per line"></textarea>
+             </label>
+diff --git a/src/components/office/TopBar.tsx b/src/components/office/TopBar.tsx
+index 70dbd5e..46ae8af 100644
+--- a/src/components/office/TopBar.tsx
++++ b/src/components/office/TopBar.tsx
+@@ -34,14 +34,40 @@ export default async function TopBar() {
+         </div>
+         <button id="btn-mac" className="tb-btn mac-pill" type="button" data-level="normal" title={t('ui.topBar.macTitle')}><i className="lvl"></i><span className="mp-label">{t('ui.topBar.mac')}</span><span className="mp-val" id="mac-mini">{t('ui.topBar.measuring')}</span><span className="mp-bar"><b id="ml-ram"></b></span><i className="mp-tip" id="mac-tip" hidden></i></button>
+         <button id="btn-chat" className="tb-btn tb-chat" type="button" aria-pressed="false" title={t('chat.openTitle')}><span data-icon="chat"></span><span className="lbl">{t('chat.open')}</span><i className="tb-badge" id="chat-badge" hidden></i></button>
+-        <button id="btn-replay" className="tb-btn" type="button" aria-pressed="false" title={t('ui.topBar.replayTitle')}><span data-icon="rewind"></span><span className="lbl">{t('ui.topBar.replay')}</span></button>
+-        <button id="btn-control" className="tb-btn" type="button" aria-pressed="false" title="Agent Control Center"><span data-icon="terminal"></span><span className="lbl">Control</span></button>
+-        <button id="btn-orch-workspace" className="tb-btn" type="button" aria-pressed="false" title="Multi-Agent Orchestration"><span data-icon="git"></span><span className="lbl">Orchestration</span></button>
+-        <button id="btn-autonomous-workspace" className="tb-btn" type="button" aria-pressed="false" title="Autonomous Operations"><span data-icon="shield"></span><span className="lbl">Autonomous</span></button>
+-        <button id="btn-reliability-workspace" className="tb-btn" type="button" aria-pressed="false" title="Production Reliability &amp; Observability"><span data-icon="activity"></span><span className="lbl">Reliability</span></button>
+-        <button id="btn-antigravity" className="tb-btn" type="button" aria-pressed="false" title="Antigravity Control Center"><span data-icon="rocket"></span><span className="lbl">Antigravity</span></button>
+-        <button id="btn-dev" className="tb-btn" type="button" aria-pressed="false" title="Development orchestration"><span data-icon="timeline"></span><span className="lbl">Development</span></button>
+-        <button id="btn-tools" className="tb-btn" type="button" aria-pressed="false" title="AI Tools"><span data-icon="wrench"></span><span className="lbl">AI Tools</span></button>
++        <button id="btn-dev" className="tb-btn" type="button" aria-pressed="false" title={t('ui.topBar.devTitle')}><span data-icon="sparkle"></span><span className="lbl">{t('ui.topBar.dev')}</span></button>
++        <div className="pop-wrap">
++          <button id="btn-more" className="tb-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="pop-more" aria-pressed="false" title={t('ui.topBar.moreTitle')}><span data-icon="more"></span><span className="lbl">{t('ui.topBar.more')}</span></button>
++          <div className="pop pop-more" id="pop-more" hidden role="menu" aria-label={t('ui.topBar.more')}>
++            <button id="btn-antigravity" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
++              <span data-icon="rocket"></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.antigravity.label')}</b><small>{t('ui.topBar.menu.antigravity.sub')}</small></span>
++            </button>
++            <button id="btn-control" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
++              <span data-icon="terminal"></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.control.label')}</b><small>{t('ui.topBar.menu.control.sub')}</small></span>
++            </button>
++            <button id="btn-orch-workspace" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
++              <span data-icon="users"></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.orchestration.label')}</b><small>{t('ui.topBar.menu.orchestration.sub')}</small></span>
++            </button>
++            <button id="btn-autonomous-workspace" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
++              <span data-icon="shield"></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.autonomous.label')}</b><small>{t('ui.topBar.menu.autonomous.sub')}</small></span>
++            </button>
++            <button id="btn-reliability-workspace" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
++              <span data-icon="chart"></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.reliability.label')}</b><small>{t('ui.topBar.menu.reliability.sub')}</small></span>
++            </button>
++            <button id="btn-tools" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
++              <span data-icon="plug"></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.tools.label')}</b><small>{t('ui.topBar.menu.tools.sub')}</small></span>
++            </button>
++            <button id="btn-replay" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
++              <span data-icon="rewind"></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.replay.label')}</b><small>{t('ui.topBar.menu.replay.sub')}</small></span>
++            </button>
++          </div>
++        </div>
+         <div className="pop-wrap">
+           <button id="btn-look" className="tb-btn" type="button" aria-expanded="false" aria-controls="pop-look" title={t('ui.topBar.settingsTitle')}><span data-icon="gear"></span><span className="lbl">{t('ui.topBar.settings')}</span></button>
+           <SettingsPanel />
+diff --git a/src/i18n/locales/en/ui.js b/src/i18n/locales/en/ui.js
+index e16669f..0fcb3c0 100644
+--- a/src/i18n/locales/en/ui.js
++++ b/src/i18n/locales/en/ui.js
+@@ -57,6 +57,18 @@ export default {
+     weatherCity: 'City for the weather',
+     weatherHint: 'rain or sun outside the office, as it is for real',
+     more: 'More',
++    dev: 'Development',
++    devTitle: 'Development orchestration workspace',
++    moreTitle: 'More workspaces and tools',
++    menu: {
++      antigravity: { label: 'Antigravity', sub: 'Sessions, ACP & remote control' },
++      control: { label: 'Control Center', sub: 'Agents, terminals & permissions' },
++      orchestration: { label: 'Orchestration', sub: 'Multi-agent workflows & plans' },
++      autonomous: { label: 'Autonomous', sub: 'Autonomous ops & scheduling' },
++      reliability: { label: 'Reliability', sub: 'Health, metrics & observability' },
++      tools: { label: 'AI Tools', sub: 'Prompts, skills & integrations' },
++      replay: { label: 'Replay', sub: 'Replay the last hour as video' },
++    },
+     toggles: {
+       sound: 'Sound',
+       autocam: 'Camera pans to events on its own',
+diff --git a/src/i18n/locales/vi/ui.js b/src/i18n/locales/vi/ui.js
+index cf9cbed..354da17 100644
+--- a/src/i18n/locales/vi/ui.js
++++ b/src/i18n/locales/vi/ui.js
+@@ -57,6 +57,18 @@ export default {
+     weatherCity: 'Thành phố lấy thời tiết',
+     weatherHint: 'mưa, nắng ngoài văn phòng theo trời thật',
+     more: 'Khác',
++    dev: 'Phát triển',
++    devTitle: 'Không gian điều phối phát triển',
++    moreTitle: 'Thêm công cụ và bảng điều khiển',
++    menu: {
++      antigravity: { label: 'Antigravity', sub: 'Phiên chạy, ACP & điều khiển từ xa' },
++      control: { label: 'Trung tâm điều khiển', sub: 'Agent, terminal & quyền truy cập' },
++      orchestration: { label: 'Điều phối', sub: 'Luồng đa agent & kế hoạch' },
++      autonomous: { label: 'Tự động', sub: 'Tác vụ tự vận hành & lịch chạy' },
++      reliability: { label: 'Độ tin cậy', sub: 'Trạng thái hệ thống & quan sát' },
++      tools: { label: 'Công cụ AI', sub: 'Prompt, kỹ năng & tích hợp' },
++      replay: { label: 'Xem lại', sub: 'Phát lại hoạt động giờ qua' },
++    },
+     toggles: {
+       sound: 'Âm thanh',
+       autocam: 'Camera tự lia tới sự kiện',
+diff --git a/src/office/main.js b/src/office/main.js
+index f30af94..54788e6 100644
+--- a/src/office/main.js
++++ b/src/office/main.js
+@@ -99,6 +99,9 @@ import * as uiAutonomousView from './ui/autonomous-view.js';
+ import * as uiReliabilityView from './ui/reliability-view.js';
+ import * as uiAntigravityView from './ui/antigravity-view.js';
+ import * as uiDevView from './ui/dev-view.js';
++import * as uiDrawerSwitch from './ui/drawer-switch.js';
++import * as uiTopMenu from './ui/top-menu.js';
++import * as uiFolderPick from './ui/folder-pick.js';
+ import * as uiTopbar from './ui/topbar.js';
+ import * as interactProps from './interact/props.js';
+ import * as interactPlaceChips from './interact/place-chips.js';
+@@ -228,6 +231,9 @@ const MODULES = [
+   uiReliabilityView,
+   uiAntigravityView,
+   uiDevView,
++  uiDrawerSwitch,
++  uiTopMenu,
++  uiFolderPick,
+   uiTopbar,
+   interactProps,
+   interactPlaceChips,
+@@ -264,7 +270,7 @@ const MODULES = [
+ ];
+ 
+ // what the 2D list needs (its rows, the top bar and drawers, the group chat, the live connection or the demo)
+-const LIST = new Set([coreEnv, uiEventText, uiIcons, peopleWorkers, uiLite, uiActivity, uiSessionDrawer, uiMacDrawer, uiBurn, uiVault, uiToolsView, uiControlView, uiOrchestrationView, uiAutonomousView, uiReliabilityView, uiAntigravityView, uiDevView, uiTopbar,
++const LIST = new Set([coreEnv, uiEventText, uiIcons, peopleWorkers, uiLite, uiActivity, uiSessionDrawer, uiMacDrawer, uiBurn, uiVault, uiToolsView, uiControlView, uiOrchestrationView, uiAutonomousView, uiReliabilityView, uiAntigravityView, uiDevView, uiDrawerSwitch, uiTopMenu, uiFolderPick, uiTopbar,
+   interactPlaceCards, uiSettings, uiGroupChat, uiGroupChatView, uiStuck, uiMacApprove, uiModels, uiCacheWords, netLive, lifeYourTurn, audioSfx, uiPermissions,
+   uiPhone, uiNotify, demoDemo, replayReplay, replayTimeline, uiTicks]);
+ const done = new Set();
+diff --git a/src/office/ui/autonomous-view.js b/src/office/ui/autonomous-view.js
+index bd430b4..3225f1e 100644
+--- a/src/office/ui/autonomous-view.js
++++ b/src/office/ui/autonomous-view.js
+@@ -54,7 +54,7 @@ export function setupAutonomousView() {
+     btn.addEventListener('click', () => {
+       const isHidden = drawer.hidden;
+       drawer.hidden = !isHidden;
+-      btn.setAttribute('aria-pressed', String(!isHidden));
++      btn.setAttribute('aria-pressed', String(!drawer.hidden));
+       if (!drawer.hidden) {
+         loadTab(currentTab);
+         startPolling();
+diff --git a/src/office/ui/control-view.js b/src/office/ui/control-view.js
+index 2176315..c4943c4 100644
+--- a/src/office/ui/control-view.js
++++ b/src/office/ui/control-view.js
+@@ -31,7 +31,7 @@ export function setupControlView() {
+   btn.addEventListener('click', () => {
+     const isHidden = drawer.hidden;
+     drawer.hidden = !isHidden;
+-    btn.setAttribute('aria-pressed', String(!isHidden));
++    btn.setAttribute('aria-pressed', String(!drawer.hidden));
+     if (!drawer.hidden) {
+       loadTab(currentTab);
+     }
+diff --git a/src/office/ui/drawer-switch.js b/src/office/ui/drawer-switch.js
+new file mode 100644
+index 0000000..ea18645
+--- /dev/null
++++ b/src/office/ui/drawer-switch.js
+@@ -0,0 +1,97 @@
++// Enforces a single open side drawer at a time and keeps top-bar trigger states in sync.
++
++export const PAIRS = {
++  'btn-control': 'dr-control',
++  'btn-orch-workspace': 'dr-orchestration',
++  'btn-autonomous-workspace': 'dr-autonomous',
++  'btn-reliability-workspace': 'dr-reliability',
++  'btn-antigravity': 'dr-antigravity',
++  'btn-dev': 'dr-dev',
++  'btn-tools': 'dr-tools',
++};
++
++const MORE_DRAWER_IDS = new Set(
++  Object.entries(PAIRS)
++    .filter(([btn]) => btn !== 'btn-dev')
++    .map(([, dr]) => dr),
++);
++
++/**
++ * Pure transition helper: given currently open drawer ids and a newly opened drawer id,
++ * returns which drawers must close, which stay open, and the synced aria-pressed flags.
++ */
++export function nextState(openIds, openedId) {
++  const unique = [...new Set(openIds || [])].filter(Boolean);
++  if (!openedId) {
++    const keep = unique.length > 1 ? [unique[unique.length - 1]] : unique;
++    const keepSet = new Set(keep);
++    return {
++      open: keep,
++      close: unique.filter((id) => !keepSet.has(id)),
++      pressed: Object.fromEntries(Object.entries(PAIRS).map(([btn, dr]) => [btn, keepSet.has(dr)])),
++      morePressed: keep.some((id) => MORE_DRAWER_IDS.has(id)),
++    };
++  }
++  return {
++    open: [openedId],
++    close: unique.filter((id) => id !== openedId),
++    pressed: Object.fromEntries(Object.entries(PAIRS).map(([btn, dr]) => [btn, dr === openedId])),
++    morePressed: MORE_DRAWER_IDS.has(openedId),
++  };
++}
++
++export function setup() {
++  const entries = Object.entries(PAIRS)
++    .map(([btnId, drId]) => ({ btnId, drId, dr: document.getElementById(drId) }))
++    .filter((entry) => entry.dr);
++  if (!entries.length) return;
++
++  const byId = new Map(entries.map((e) => [e.drId, e.dr]));
++  const wasHidden = new Map(entries.map((e) => [e.dr, e.dr.hidden]));
++  let reconciling = false;
++
++  const syncButtons = (state) => {
++    for (const [btnId, pressed] of Object.entries(state.pressed)) {
++      document.getElementById(btnId)?.setAttribute('aria-pressed', String(pressed));
++    }
++    document.getElementById('btn-more')?.setAttribute('aria-pressed', String(state.morePressed));
++  };
++
++  const reconcile = (openedId) => {
++    if (reconciling) return;
++    reconciling = true;
++    try {
++      const openIds = entries.filter((e) => !e.dr.hidden).map((e) => e.drId);
++      const next = nextState(openIds, openedId);
++      for (const id of next.close) {
++        const dr = byId.get(id);
++        if (dr && !dr.hidden) {
++          const closeBtn = dr.querySelector('[data-close]');
++          if (closeBtn) closeBtn.click();
++          else dr.hidden = true;
++          wasHidden.set(dr, dr.hidden);
++        }
++      }
++      syncButtons(next);
++    } finally {
++      reconciling = false;
++    }
++  };
++
++  const observer = new MutationObserver((mutations) => {
++    let openedId = null;
++    for (const m of mutations) {
++      const dr = m.target;
++      const prev = wasHidden.get(dr);
++      const curr = dr.hidden;
++      wasHidden.set(dr, curr);
++      if (prev === true && curr === false) openedId = dr.id;
++    }
++    reconcile(openedId);
++  });
++
++  for (const { dr } of entries) {
++    observer.observe(dr, { attributes: true, attributeFilter: ['hidden'] });
++  }
++  reconcile(null);
++}
+diff --git a/src/office/ui/folder-pick.js b/src/office/ui/folder-pick.js
+new file mode 100644
+index 0000000..a8ec097
+--- /dev/null
++++ b/src/office/ui/folder-pick.js
+@@ -0,0 +1,42 @@
++// Native OS folder picker button handler: delegates clicks on [data-pick-for] buttons.
++import { TOKEN } from '../net/live.js';
++import { toast } from './activity.js';
++
++export function setup() {
++  document.addEventListener('click', async (e) => {
++    const btn = e.target?.closest?.('[data-pick-for]');
++    if (!btn || btn.disabled) return;
++    const key = btn.dataset.pickFor;
++    const input = (key && document.getElementById(key))
++      || (key && btn.closest('form')?.querySelector(`[name="${key}"]`));
++    if (!input) return;
++
++    btn.disabled = true;
++    btn.setAttribute('aria-busy', 'true');
++    try {
++      const url = `/api/antigravity/pick-folder${TOKEN ? `?k=${encodeURIComponent(TOKEN)}` : ''}`;
++      const r = await fetch(url, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ initial: input.value.trim() || undefined }),
++      });
++      const j = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
++      if (!j.ok) {
++        toast(j.error || `HTTP ${r.status}`);
++        return;
++      }
++      if (!j.cancelled && j.path) {
++        input.value = j.path;
++        input.dispatchEvent(new Event('input', { bubbles: true }));
++        input.dispatchEvent(new Event('change', { bubbles: true }));
++        if (j.isGitRepo === false) toast('Thư mục này chưa phải git repository — tác vụ cần một git repo');
++        input.focus();
++      }
++    } catch (err) {
++      toast(err?.message || 'Could not open folder picker');
++    } finally {
++      btn.disabled = false;
++      btn.removeAttribute('aria-busy');
++    }
++  });
++}
+diff --git a/src/office/ui/icons.js b/src/office/ui/icons.js
+index 354b828..4e74ee1 100644
+--- a/src/office/ui/icons.js
++++ b/src/office/ui/icons.js
+@@ -8,6 +8,7 @@ const ICONS = {
+   logo: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M7 2h10a3 3 0 0 1 3 3v17H4V5a3 3 0 0 1 3-3zM7.5 6h3v3h-3zM13.5 6h3v3h-3zM7.5 11h3v3h-3zM13.5 11h3v3h-3zM10.2 17h3.6v5h-3.6z"/>',   // (OFFICE_MARK, world/pro/pieces.js)
+   terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
+   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
++  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+   search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+   pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
+diff --git a/src/office/ui/orchestration-view.js b/src/office/ui/orchestration-view.js
+index 3fb99b6..5592936 100644
+--- a/src/office/ui/orchestration-view.js
++++ b/src/office/ui/orchestration-view.js
+@@ -33,7 +33,7 @@ export function setupOrchestrationView() {
+   btn.addEventListener('click', () => {
+     const isHidden = drawer.hidden;
+     drawer.hidden = !isHidden;
+-    btn.setAttribute('aria-pressed', String(!isHidden));
++    btn.setAttribute('aria-pressed', String(!drawer.hidden));
+     if (!drawer.hidden) {
+       loadTab(currentTab);
+     }
+diff --git a/src/office/ui/reliability-view.js b/src/office/ui/reliability-view.js
+index f2c05ad..2f446c7 100644
+--- a/src/office/ui/reliability-view.js
++++ b/src/office/ui/reliability-view.js
+@@ -90,8 +90,8 @@ export function setupReliabilityView() {
+   const toggleDrawer = () => {
+     const isHidden = drawer.hidden;
+     drawer.hidden = !isHidden;
+-    if (btnWorkspace) btnWorkspace.setAttribute('aria-pressed', String(!isHidden));
+-    if (btnReliability) btnReliability.setAttribute('aria-pressed', String(!isHidden));
++    if (btnWorkspace) btnWorkspace.setAttribute('aria-pressed', String(!drawer.hidden));
++    if (btnReliability) btnReliability.setAttribute('aria-pressed', String(!drawer.hidden));
+     if (!drawer.hidden) {
+       loadTab(currentTab);
+       startPolling();
+diff --git a/src/office/ui/tools-view.js b/src/office/ui/tools-view.js
+index c001844..ad6f003 100644
+--- a/src/office/ui/tools-view.js
++++ b/src/office/ui/tools-view.js
+@@ -18,7 +18,7 @@ export function setupToolsView() {
+   btn.addEventListener('click', () => {
+     const isHidden = drawer.hidden;
+     drawer.hidden = !isHidden;
+-    btn.setAttribute('aria-pressed', String(!isHidden));
++    btn.setAttribute('aria-pressed', String(!drawer.hidden));
+     if (!drawer.hidden) {
+       loadOverview();
+     }
+diff --git a/src/office/ui/top-menu.js b/src/office/ui/top-menu.js
+new file mode 100644
+index 0000000..2ce6e73
+--- /dev/null
++++ b/src/office/ui/top-menu.js
+@@ -0,0 +1,62 @@
++// Top-bar "More" menu popover: toggle, item selection auto-close, outside click, and keyboard navigation.
++
++export function setup() {
++  const btn = document.getElementById('btn-more');
++  const pop = document.getElementById('pop-more');
++  if (!btn || !pop) return;
++
++  const items = () => [...pop.querySelectorAll('[role="menuitem"]')].filter((el) => !el.hidden);
++
++  const setOpen = (open) => {
++    pop.hidden = !open;
++    btn.setAttribute('aria-expanded', String(open));
++    if (open) {
++      for (const [pId, bId] of [['pop-look', 'btn-look'], ['pop-plan', 'btn-plan']]) {
++        const p = document.getElementById(pId);
++        if (p && !p.hidden) {
++          p.hidden = true;
++          document.getElementById(bId)?.setAttribute('aria-expanded', 'false');
++        }
++      }
++      items()[0]?.focus();
++    }
++  };
++
++  btn.addEventListener('click', (e) => {
++    e.stopPropagation();
++    setOpen(pop.hidden);
++  });
++
++  pop.addEventListener('click', (e) => {
++    if (e.target.closest('[role="menuitem"], button')) setOpen(false);
++  });
++
++  pop.addEventListener('keydown', (e) => {
++    const list = items();
++    if (!list.length) return;
++    const i = list.indexOf(document.activeElement);
++    const next = {
++      ArrowDown: i < 0 ? 0 : (i + 1) % list.length,
++      ArrowUp: i < 0 ? list.length - 1 : (i - 1 + list.length) % list.length,
++      Home: 0,
++      End: list.length - 1,
++    }[e.key];
++    if (next === undefined) return;
++    e.preventDefault();
++    list[next].focus();
++  });
++
++  document.addEventListener('click', (e) => {
++    if (!pop.hidden && !e.target.closest('#pop-more, #btn-more')) setOpen(false);
++  });
++
++  document.getElementById('btn-look')?.addEventListener('click', () => setOpen(false));
++  document.getElementById('btn-plan')?.addEventListener('click', () => setOpen(false));
++
++  document.addEventListener('keydown', (e) => {
++    if (e.key === 'Escape' && !pop.hidden) {
++      setOpen(false);
++      btn.focus();
++    }
++  });
++}
+diff --git a/src/styles/drawers.css b/src/styles/drawers.css
+index 69232fe..bea7ba7 100644
+--- a/src/styles/drawers.css
++++ b/src/styles/drawers.css
+@@ -145,3 +145,25 @@
+ .dev-row-btn { cursor: pointer; }
+ .dev-row-btn:hover td { background: rgba(255, 255, 255, .04); }
+ .dev-row-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
++.dev-dir-field { display: flex; flex-direction: column; gap: 4px; }
++.dev-dir-field label { font-size: .8rem; color: var(--muted); }
++.dev-dir-row { display: flex; align-items: stretch; gap: 6px; }
++.dev-dir-row input { flex: 1; min-width: 0; }
++.dev-pick-btn { height: auto; padding: 0 11px; flex: none; }
++
++/* Top bar menu */
++.tb-actions { max-width: 100%; }
++.pop-more { width: 296px; padding: 8px; display: grid; gap: 4px; }
++.tb-menu-item { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; text-align: left; transition: background .15s, border-color .15s; }
++.tb-menu-item:hover { background: var(--card-2); }
++.tb-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
++.tb-menu-item[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-soft); }
++.tb-menu-item [data-icon], .tb-menu-item svg.ic { flex: none; width: 16px; height: 16px; color: var(--muted); }
++.tb-menu-item[aria-pressed="true"] svg.ic { color: var(--accent-hi); }
++.tb-menu-txt { min-width: 0; display: grid; gap: 1px; }
++.tb-menu-txt b { font-size: .8rem; font-weight: 600; color: var(--ink); line-height: 1.25; }
++.tb-menu-txt small { font-size: .68rem; color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
++@media (max-width: 1180px) {
++  #btn-chat .lbl, #btn-dev .lbl, #btn-look .lbl, #btn-more .lbl { display: none; }
++  #btn-chat, #btn-dev, #btn-look, #btn-more { width: 38px; padding: 0; justify-content: center; gap: 0; }
++}
+diff --git a/tests/antigravity/topbar-folder.test.mjs b/tests/antigravity/topbar-folder.test.mjs
+new file mode 100644
+index 0000000..d31171f
+--- /dev/null
++++ b/tests/antigravity/topbar-folder.test.mjs
+@@ -0,0 +1,392 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { PAIRS, nextState, setup as setupDrawerSwitch } from '../../src/office/ui/drawer-switch.js';
++import { setup as setupTopMenu } from '../../src/office/ui/top-menu.js';
++import { pickFolder } from '../../server/antigravity/folder-picker.mjs';
++import { handleAntigravityRoutes } from '../../server/antigravity/api.mjs';
++import enUi from '../../src/i18n/locales/en/ui.js';
++import viUi from '../../src/i18n/locales/vi/ui.js';
++
++const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
++const readText = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
++
++function fakeHttp(method, pathname, { body = null, loopback = true, authorized = true, sameOrigin = true, contentType = 'application/json' } = {}) {
++  const req = { method, headers: { 'content-type': contentType } };
++  const res = {};
++  return {
++    req,
++    res,
++    ctx: {
++      url: new URL(`http://127.0.0.1:4330${pathname}`),
++      isLoopback: () => loopback,
++      sameOriginOf: () => sameOrigin,
++      authorized: () => authorized,
++      readJson: async () => body,
++      json: (r, code, data) => { r.code = code; r.data = data; },
++    },
++  };
++}
++
++test('1. drawer-switch nextState enforces single open drawer and syncs PAIRS and btn-more', () => {
++  assert.equal(Object.keys(PAIRS).length, 7);
++
++  const s1 = nextState(['dr-control', 'dr-tools'], 'dr-dev');
++  assert.deepEqual(s1.open, ['dr-dev']);
++  assert.deepEqual(s1.close.sort(), ['dr-control', 'dr-tools']);
++  assert.equal(s1.pressed['btn-dev'], true);
++  assert.equal(s1.pressed['btn-control'], false);
++  assert.equal(s1.pressed['btn-tools'], false);
++  assert.equal(s1.morePressed, false);
++
++  const s2 = nextState(['dr-dev'], 'dr-antigravity');
++  assert.deepEqual(s2.open, ['dr-antigravity']);
++  assert.deepEqual(s2.close, ['dr-dev']);
++  assert.equal(s2.pressed['btn-antigravity'], true);
++  assert.equal(s2.pressed['btn-dev'], false);
++  assert.equal(s2.morePressed, true);
++
++  const s3 = nextState([], null);
++  assert.deepEqual(s3.open, []);
++  assert.deepEqual(s3.close, []);
++  assert.equal(s3.morePressed, false);
++});
++
++test('2. compact TopBar groups 7 overflow items into #pop-more and fixes missing icons & placeholders', () => {
++  const topBar = readText('src/components/office/TopBar.tsx');
++  const devDrawer = readText('src/components/office/DevDrawer.tsx');
++  const agyDrawer = readText('src/components/office/AntigravityDrawer.tsx');
++  const iconsSrc = readText('src/office/ui/icons.js');
++
++  const menuStart = topBar.indexOf('id="pop-more"');
++  assert.ok(menuStart > 0);
++  const beforeMenu = topBar.slice(0, menuStart);
++  const inMenu = topBar.slice(menuStart, topBar.indexOf('<SettingsPanel', menuStart));
++
++  for (const kept of ['btn-plan', 'btn-mac', 'btn-chat', 'btn-dev', 'btn-more']) {
++    assert.ok(beforeMenu.includes(`id="${kept}"`), `expected ${kept} on top bar`);
++  }
++  for (const keptAfter of ['btn-look', 'btn-phone-top', 'btn-night']) {
++    assert.ok(topBar.includes(`id="${keptAfter}"`), `expected ${keptAfter} on top bar`);
++  }
++  for (const grouped of ['btn-antigravity', 'btn-control', 'btn-orch-workspace', 'btn-autonomous-workspace', 'btn-reliability-workspace', 'btn-tools', 'btn-replay']) {
++    assert.ok(inMenu.includes(`id="${grouped}"`), `expected ${grouped} inside #pop-more`);
++    assert.ok(!beforeMenu.includes(`id="${grouped}"`), `${grouped} should not duplicate outside #pop-more`);
++  }
++
++  assert.equal((inMenu.match(/role="menuitem"/g) || []).length, 7);
++
++  // Check every data-icon used exists in icons.js (including folder)
++  const iconNames = new Set([...iconsSrc.matchAll(/^\s{2}([a-z0-9_]+):/gm)].map((m) => m[1]));
++  assert.ok(iconNames.has('folder'));
++  for (const src of [topBar, devDrawer, agyDrawer]) {
++    for (const [, name] of src.matchAll(/data-icon="([a-z0-9_]+)"/g)) {
++      assert.ok(iconNames.has(name), `missing icon "${name}" in icons.js`);
++    }
++  }
++
++  // Placeholders use JSX string expression (single backslash in rendered HTML) + browse buttons exist
++  assert.ok(!devDrawer.includes('placeholder="D:\\\\'));
++  assert.ok(!agyDrawer.includes('placeholder="D:\\\\'));
++  assert.ok(devDrawer.includes("placeholder={'D:\\\\path\\\\to\\\\repo'}"));
++  assert.ok(devDrawer.includes('data-pick-for="dev-dir"'));
++  assert.ok(agyDrawer.includes('data-pick-for="agy-run-dir"'));
++  assert.ok(agyDrawer.includes('data-pick-for="agy-pipe-dir"'));
++
++  // i18n keys exist for both English and Vietnamese
++  for (const dict of [enUi, viUi]) {
++    assert.ok(dict.topBar.dev);
++    assert.ok(dict.topBar.more);
++    assert.ok(dict.topBar.moreTitle);
++    for (const key of ['antigravity', 'control', 'orchestration', 'autonomous', 'reliability', 'tools', 'replay']) {
++      assert.ok(dict.topBar.menu?.[key]?.label);
++      assert.ok(dict.topBar.menu?.[key]?.sub);
++    }
++  }
++});
++
++test('3. five drawer view toggles derive aria-pressed from !drawer.hidden instead of !isHidden', () => {
++  const files = [
++    'src/office/ui/control-view.js',
++    'src/office/ui/orchestration-view.js',
++    'src/office/ui/autonomous-view.js',
++    'src/office/ui/reliability-view.js',
++    'src/office/ui/tools-view.js',
++  ];
++  for (const rel of files) {
++    const src = readText(rel);
++    assert.ok(src.includes('String(!drawer.hidden)'), `${rel} should sync aria-pressed from !drawer.hidden`);
++    assert.ok(!src.includes("setAttribute('aria-pressed', String(!isHidden))"), `${rel} still has inverted !isHidden`);
++  }
++});
++
++test('4. pickFolder (win32) uses constant script, passes initial only via env, and handles select/cancel', async () => {
++  const calls = [];
++  const fakeExec = async (cmd, args, opts) => {
++    calls.push({ cmd, args, opts });
++    return { stdout: 'D:\\selected\\project\r\n' };
++  };
++  const unsafeInitial = 'C:\\bad"; Remove-Item -Recurse #';
++  const res = await pickFolder({ initial: unsafeInitial, platform: 'win32', exec: fakeExec });
++
++  assert.deepEqual(res, { cancelled: false, path: 'D:\\selected\\project', isGitRepo: false });
++  assert.equal(calls.length, 1);
++  assert.ok(calls[0].cmd.toLowerCase().includes('powershell'));
++  assert.equal(calls[0].opts.env.MYOFFICE_PICK_INITIAL, unsafeInitial);
++  assert.ok(!calls[0].args.join(' ').includes('Remove-Item'));
++
++  const cancelRes = await pickFolder({
++    platform: 'win32',
++    exec: async () => ({ stdout: '' }),
++  });
++  assert.deepEqual(cancelRes, { cancelled: true, path: null, isGitRepo: false });
++});
++
++test('5. pickFolder handles darwin/linux cancellation and throws unsupported on unknown platform or missing tools', async () => {
++  const macCancel = await pickFolder({
++    initial: '/Users/dev/repo',
++    platform: 'darwin',
++    exec: async (cmd, args) => {
++      assert.equal(cmd, 'osascript');
++      assert.equal(args[0], '-e');
++      assert.equal(args[2], '/Users/dev/repo');
++      throw Object.assign(new Error('execution error: User canceled. (-128)'), { code: 1 });
++    },
++  });
++  assert.deepEqual(macCancel, { cancelled: true, path: null, isGitRepo: false });
++
++  const linuxPicked = await pickFolder({
++    initial: '/home/dev/repo',
++    platform: 'linux',
++    exec: async (cmd) => {
++      if (cmd === 'zenity') throw Object.assign(new Error('spawn zenity ENOENT'), { code: 'ENOENT' });
++      assert.equal(cmd, 'kdialog');
++      return { stdout: '/home/dev/chosen\n' };
++    },
++  });
++  assert.deepEqual(linuxPicked, { cancelled: false, path: '/home/dev/chosen', isGitRepo: false });
++
++  await assert.rejects(
++    () => pickFolder({
++      platform: 'linux',
++      exec: async () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }); },
++    }),
++    (err) => err.code === 'unsupported',
++  );
++
++  await assert.rejects(
++    () => pickFolder({ platform: 'freebsd', exec: async () => ({ stdout: '' }) }),
++    (err) => err.code === 'unsupported',
++  );
++});
++
++test('6. POST /api/antigravity/pick-folder returns chosen path or cancelled status', async () => {
++  let receivedInitial;
++  const { req, res, ctx } = fakeHttp('POST', '/api/antigravity/pick-folder', { body: { initial: 'D:\\repo' } });
++  const handled = await handleAntigravityRoutes(req, res, {
++    ...ctx,
++    pickFolder: async ({ initial }) => {
++      receivedInitial = initial;
++      return { cancelled: false, path: 'D:\\repo\\sub' };
++    },
++  });
++  assert.equal(handled, true);
++  assert.equal(receivedInitial, 'D:\\repo');
++  assert.equal(res.code, 200);
++  assert.deepEqual(res.data, { ok: true, cancelled: false, path: 'D:\\repo\\sub' });
++
++  const c = fakeHttp('POST', '/api/antigravity/pick-folder', { body: {} });
++  await handleAntigravityRoutes(c.req, c.res, {
++    ...c.ctx,
++    pickFolder: async () => ({ cancelled: true, path: null }),
++  });
++  assert.equal(c.res.code, 200);
++  assert.deepEqual(c.res.data, { ok: true, cancelled: true, path: null });
++});
++
++test('7. POST /api/antigravity/pick-folder returns 501 on unsupported and 403 on unauthorized/non-loopback', async () => {
++  const unsup = fakeHttp('POST', '/api/antigravity/pick-folder', { body: {} });
++  await handleAntigravityRoutes(unsup.req, unsup.res, {
++    ...unsup.ctx,
++    pickFolder: async () => { throw Object.assign(new Error('No dialog tool'), { code: 'unsupported' }); },
++  });
++  assert.equal(unsup.res.code, 501);
++  assert.equal(unsup.res.data.code, 'unsupported');
++
++  const remote = fakeHttp('POST', '/api/antigravity/pick-folder', { body: {}, loopback: false });
++  await handleAntigravityRoutes(remote.req, remote.res, {
++    ...remote.ctx,
++    pickFolder: async () => ({ cancelled: false, path: 'D:\\x' }),
++  });
++  assert.equal(remote.res.code, 403);
++});
++
++test('8. (G1) pickFolder checks .git presence (isGitRepo) and folder-pick.js warns on non-git folder', async (t) => {
++  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pick-git-'));
++  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
++
++  const nonGit = await pickFolder({ platform: 'win32', exec: async () => ({ stdout: tmp }) });
++  assert.deepEqual(nonGit, { cancelled: false, path: tmp, isGitRepo: false });
++
++  fs.mkdirSync(path.join(tmp, '.git'));
++  const gitRepo = await pickFolder({ platform: 'win32', exec: async () => ({ stdout: tmp }) });
++  assert.deepEqual(gitRepo, { cancelled: false, path: tmp, isGitRepo: true });
++
++  const fpSrc = readText('src/office/ui/folder-pick.js');
++  assert.ok(fpSrc.includes("if (j.isGitRepo === false) toast('Thư mục này chưa phải git repository — tác vụ cần một git repo')"));
++});
++
++test('9. (G2) pickFolder rejects concurrent call with code busy and releases guard in finally', async () => {
++  let release;
++  const first = pickFolder({
++    platform: 'win32',
++    exec: () => new Promise((resolve) => { release = resolve; }),
++  });
++
++  await assert.rejects(
++    () => pickFolder({ platform: 'win32', exec: async () => ({ stdout: 'D:\\other' }) }),
++    (err) => err.code === 'busy',
++  );
++
++  release({ stdout: '' });
++  assert.deepEqual(await first, { cancelled: true, path: null, isGitRepo: false });
++
++  const afterErr = pickFolder({
++    platform: 'win32',
++    exec: async () => { throw new Error('boom'); },
++  });
++  await assert.rejects(() => afterErr, /boom/);
++
++  const third = await pickFolder({
++    platform: 'win32',
++    exec: async () => ({ stdout: '' }),
++  });
++  assert.deepEqual(third, { cancelled: true, path: null, isGitRepo: false });
++});
++
++test('10. (G3) drawer-switch setup() closes via [data-close].click() or fallback hidden=true without looping', () => {
++  const prevDoc = globalThis.document;
++  const prevMO = globalThis.MutationObserver;
++  const attrs = new Map();
++  const makeEl = (id, { hidden = true, closeBtn = null } = {}) => ({
++    id,
++    hidden,
++    querySelector: (sel) => (sel === '[data-close]' ? closeBtn : null),
++    setAttribute: (k, v) => attrs.set(`${id}:${k}`, v),
++  });
++
++  let closeClicks = 0;
++  let notify;
++  const closeBtnDev = {
++    click() {
++      closeClicks += 1;
++      drDev.hidden = true;
++      notify?.([{ target: drDev }]);
++    },
++  };
++  const drDev = makeEl('dr-dev', { hidden: false, closeBtn: closeBtnDev });
++  const drControl = makeEl('dr-control', { hidden: true });
++  const drTools = makeEl('dr-tools', { hidden: false, closeBtn: null });
++
++  const byId = new Map([
++    ['dr-dev', drDev],
++    ['dr-control', drControl],
++    ['dr-tools', drTools],
++    ['btn-dev', makeEl('btn-dev')],
++    ['btn-control', makeEl('btn-control')],
++    ['btn-tools', makeEl('btn-tools')],
++    ['btn-more', makeEl('btn-more')],
++  ]);
++
++  globalThis.document = { getElementById: (id) => byId.get(id) || null };
++  globalThis.MutationObserver = class {
++    constructor(cb) { notify = cb; }
++    observe() {}
++  };
++
++  try {
++    setupDrawerSwitch();
++    assert.equal(closeClicks, 1);
++    assert.equal(drDev.hidden, true);
++    assert.equal(drTools.hidden, false);
++
++    drControl.hidden = false;
++    notify([{ target: drControl }]);
++
++    assert.equal(drTools.hidden, true);
++    assert.equal(drControl.hidden, false);
++    assert.equal(attrs.get('btn-control:aria-pressed'), 'true');
++    assert.equal(attrs.get('btn-dev:aria-pressed'), 'false');
++    assert.equal(attrs.get('btn-tools:aria-pressed'), 'false');
++    assert.equal(attrs.get('btn-more:aria-pressed'), 'true');
++  } finally {
++    globalThis.document = prevDoc;
++    globalThis.MutationObserver = prevMO;
++  }
++});
++
++test('11. (G4) pickFolder defaults timeoutMs to 300000 and forwards timeout to exec', async () => {
++  const timeouts = [];
++  await pickFolder({
++    platform: 'win32',
++    exec: async (cmd, args, opts) => {
++      void cmd; void args;
++      timeouts.push(opts.timeout);
++      return { stdout: '' };
++    },
++  });
++  await pickFolder({
++    platform: 'darwin',
++    timeoutMs: 420_000,
++    exec: async (cmd, args, opts) => {
++      void cmd; void args;
++      timeouts.push(opts.timeout);
++      return { stdout: '' };
++    },
++  });
++  assert.deepEqual(timeouts, [300_000, 420_000]);
++});
++
++test('12. (G5) top-menu setOpen(true) focuses the first visible menu item', () => {
++  const prevDoc = globalThis.document;
++  const focused = [];
++  const attrs = new Map();
++  const listeners = new Map();
++  const makeListeners = (key) => (ev, fn) => {
++    listeners.set(`${key}:${ev}`, fn);
++  };
++
++  const hiddenItem = { hidden: true, focus: () => focused.push('hidden') };
++  const firstVisible = { hidden: false, focus: () => focused.push('first') };
++  const secondVisible = { hidden: false, focus: () => focused.push('second') };
++
++  const btnMore = {
++    addEventListener: makeListeners('btnMore'),
++    setAttribute: (k, v) => attrs.set(`btnMore:${k}`, v),
++    focus: () => focused.push('btnMore'),
++  };
++  const popMore = {
++    hidden: true,
++    addEventListener: makeListeners('popMore'),
++    querySelectorAll: (sel) => (sel === '[role="menuitem"]' ? [hiddenItem, firstVisible, secondVisible] : []),
++  };
++  const byId = new Map([['btn-more', btnMore], ['pop-more', popMore]]);
++  globalThis.document = {
++    activeElement: null,
++    getElementById: (id) => byId.get(id) || null,
++    addEventListener: makeListeners('doc'),
++  };
++
++  try {
++    setupTopMenu();
++    listeners.get('btnMore:click')({ stopPropagation() {} });
++    assert.equal(popMore.hidden, false);
++    assert.equal(attrs.get('btnMore:aria-expanded'), 'true');
++    assert.deepEqual(focused, ['first']);
++  } finally {
++    globalThis.document = prevDoc;
++  }
++});
+diff --git a/src/components/office/TopBar.tsx b/src/components/office/TopBar.tsx
+index 46ae8af..d62ab96 100644
+--- a/src/components/office/TopBar.tsx
++++ b/src/components/office/TopBar.tsx
+@@ -40,31 +40,31 @@ export default async function TopBar() {
+           <div className="pop pop-more" id="pop-more" hidden role="menu" aria-label={t('ui.topBar.more')}>
+             <button id="btn-antigravity" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+               <span data-icon="rocket"></span>
+-              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.antigravity.label')}</b><small>{t('ui.topBar.menu.antigravity.sub')}</small></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.antigravity.name')}</b><small>{t('ui.topBar.menu.antigravity.desc')}</small></span>
+             </button>
+             <button id="btn-control" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+               <span data-icon="terminal"></span>
+-              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.control.label')}</b><small>{t('ui.topBar.menu.control.sub')}</small></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.control.name')}</b><small>{t('ui.topBar.menu.control.desc')}</small></span>
+             </button>
+             <button id="btn-orch-workspace" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+               <span data-icon="users"></span>
+-              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.orchestration.label')}</b><small>{t('ui.topBar.menu.orchestration.sub')}</small></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.orchestration.name')}</b><small>{t('ui.topBar.menu.orchestration.desc')}</small></span>
+             </button>
+             <button id="btn-autonomous-workspace" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+               <span data-icon="shield"></span>
+-              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.autonomous.label')}</b><small>{t('ui.topBar.menu.autonomous.sub')}</small></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.autonomous.name')}</b><small>{t('ui.topBar.menu.autonomous.desc')}</small></span>
+             </button>
+             <button id="btn-reliability-workspace" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+               <span data-icon="chart"></span>
+-              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.reliability.label')}</b><small>{t('ui.topBar.menu.reliability.sub')}</small></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.reliability.name')}</b><small>{t('ui.topBar.menu.reliability.desc')}</small></span>
+             </button>
+             <button id="btn-tools" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+               <span data-icon="plug"></span>
+-              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.tools.label')}</b><small>{t('ui.topBar.menu.tools.sub')}</small></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.tools.name')}</b><small>{t('ui.topBar.menu.tools.desc')}</small></span>
+             </button>
+             <button id="btn-replay" className="tb-menu-item" type="button" role="menuitem" aria-pressed="false">
+               <span data-icon="rewind"></span>
+-              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.replay.label')}</b><small>{t('ui.topBar.menu.replay.sub')}</small></span>
++              <span className="tb-menu-txt"><b>{t('ui.topBar.menu.replay.name')}</b><small>{t('ui.topBar.menu.replay.desc')}</small></span>
+             </button>
+           </div>
+         </div>
+diff --git a/src/i18n/locales/en/ui.js b/src/i18n/locales/en/ui.js
+index 0fcb3c0..4b63ab8 100644
+--- a/src/i18n/locales/en/ui.js
++++ b/src/i18n/locales/en/ui.js
+@@ -61,13 +61,13 @@ export default {
+     devTitle: 'Development orchestration workspace',
+     moreTitle: 'More workspaces and tools',
+     menu: {
+-      antigravity: { label: 'Antigravity', sub: 'Sessions, ACP & remote control' },
+-      control: { label: 'Control Center', sub: 'Agents, terminals & permissions' },
+-      orchestration: { label: 'Orchestration', sub: 'Multi-agent workflows & plans' },
+-      autonomous: { label: 'Autonomous', sub: 'Autonomous ops & scheduling' },
+-      reliability: { label: 'Reliability', sub: 'Health, metrics & observability' },
+-      tools: { label: 'AI Tools', sub: 'Prompts, skills & integrations' },
+-      replay: { label: 'Replay', sub: 'Replay the last hour as video' },
++      antigravity: { name: 'Antigravity', desc: 'CLI tasks, ACP sessions & remote control' },
++      control: { name: 'Agent control', desc: 'Manage lifecycle, sessions & task dispatch' },
++      orchestration: { name: 'Multi-agent orchestration', desc: 'DAG workflows, dependencies & handoffs' },
++      autonomous: { name: 'Autonomous ops', desc: 'Autonomy rules, human approvals & self-healing' },
++      reliability: { name: 'Reliability', desc: 'System health, process supervisor & recovery' },
++      tools: { name: 'AI Tools', desc: 'Discover, install & distribute tools to agents' },
++      replay: { name: 'Replay', desc: 'Replay recent office activity as a video' },
+     },
+     toggles: {
+       sound: 'Sound',
+diff --git a/src/i18n/locales/vi/ui.js b/src/i18n/locales/vi/ui.js
+index 354da17..d210435 100644
+--- a/src/i18n/locales/vi/ui.js
++++ b/src/i18n/locales/vi/ui.js
+@@ -61,13 +61,13 @@ export default {
+     devTitle: 'Không gian điều phối phát triển',
+     moreTitle: 'Thêm công cụ và bảng điều khiển',
+     menu: {
+-      antigravity: { label: 'Antigravity', sub: 'Phiên chạy, ACP & điều khiển từ xa' },
+-      control: { label: 'Trung tâm điều khiển', sub: 'Agent, terminal & quyền truy cập' },
+-      orchestration: { label: 'Điều phối', sub: 'Luồng đa agent & kế hoạch' },
+-      autonomous: { label: 'Tự động', sub: 'Tác vụ tự vận hành & lịch chạy' },
+-      reliability: { label: 'Độ tin cậy', sub: 'Trạng thái hệ thống & quan sát' },
+-      tools: { label: 'Công cụ AI', sub: 'Prompt, kỹ năng & tích hợp' },
+-      replay: { label: 'Xem lại', sub: 'Phát lại hoạt động giờ qua' },
++      antigravity: { name: 'Antigravity', desc: 'Chạy tác vụ CLI, phiên ACP & điều khiển từ xa' },
++      control: { name: 'Điều khiển agent', desc: 'Quản lý vòng đời, phiên chạy & giao việc cho từng agent' },
++      orchestration: { name: 'Điều phối nhiều agent', desc: 'Tác vụ lớn chia bước DAG, phụ thuộc & bàn giao kết quả' },
++      autonomous: { name: 'Tự vận hành', desc: 'Quy tắc tự trị, duyệt thao tác rủi ro & tự phục hồi' },
++      reliability: { name: 'Độ ổn định', desc: 'Sức khỏe hệ thống, giám sát tiến trình & khôi phục sự cố' },
++      tools: { name: 'Công cụ AI', desc: 'Tìm, cài đặt và phân phối công cụ cho các agent' },
++      replay: { name: 'Xem lại', desc: 'Tua lại hoạt động vừa qua trong văn phòng' },
+     },
+     toggles: {
+       sound: 'Âm thanh',
+diff --git a/src/styles/drawers.css b/src/styles/drawers.css
+index bea7ba7..cb58ad4 100644
+--- a/src/styles/drawers.css
++++ b/src/styles/drawers.css
+@@ -153,6 +153,7 @@
+ 
+ /* Top bar menu */
+ .tb-actions { max-width: 100%; }
++.tb-actions > *, .tb-actions .tb-btn { flex-shrink: 0; }
+ .pop-more { width: 296px; padding: 8px; display: grid; gap: 4px; }
+ .tb-menu-item { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; text-align: left; transition: background .15s, border-color .15s; }
+ .tb-menu-item:hover { background: var(--card-2); }
+@@ -163,7 +164,12 @@
+ .tb-menu-txt { min-width: 0; display: grid; gap: 1px; }
+ .tb-menu-txt b { font-size: .8rem; font-weight: 600; color: var(--ink); line-height: 1.25; }
+ .tb-menu-txt small { font-size: .68rem; color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
++@media (max-width: 1440px) {
++  #btn-plan .mp-label, #btn-mac .mp-label { display: none; }
++  #btn-plan .mp-val, #btn-mac .mp-val { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++}
+ @media (max-width: 1180px) {
++  #btn-plan .mp-val, #btn-mac .mp-val { display: none; }
+   #btn-chat .lbl, #btn-dev .lbl, #btn-look .lbl, #btn-more .lbl { display: none; }
+   #btn-chat, #btn-dev, #btn-look, #btn-more { width: 38px; padding: 0; justify-content: center; gap: 0; }
+ }
+diff --git a/tests/antigravity/topbar-folder.test.mjs b/tests/antigravity/topbar-folder.test.mjs
+index d31171f..ff33c80 100644
+--- a/tests/antigravity/topbar-folder.test.mjs
++++ b/tests/antigravity/topbar-folder.test.mjs
+@@ -102,10 +102,16 @@ test('2. compact TopBar groups 7 overflow items into #pop-more and fixes missing
+     assert.ok(dict.topBar.more);
+     assert.ok(dict.topBar.moreTitle);
+     for (const key of ['antigravity', 'control', 'orchestration', 'autonomous', 'reliability', 'tools', 'replay']) {
+-      assert.ok(dict.topBar.menu?.[key]?.label);
+-      assert.ok(dict.topBar.menu?.[key]?.sub);
++      assert.ok(dict.topBar.menu?.[key]?.name);
++      assert.ok(dict.topBar.menu?.[key]?.desc);
+     }
+   }
++  assert.equal(viUi.topBar.menu.control.name, 'Điều khiển agent');
++  assert.equal(viUi.topBar.menu.orchestration.name, 'Điều phối nhiều agent');
++  assert.equal(viUi.topBar.menu.autonomous.name, 'Tự vận hành');
++  assert.equal(viUi.topBar.menu.reliability.name, 'Độ ổn định');
++  assert.equal(viUi.topBar.more, 'Khác');
++  assert.equal(enUi.topBar.more, 'More');
+ });
+ 
+ test('3. five drawer view toggles derive aria-pressed from !drawer.hidden instead of !isHidden', () => {

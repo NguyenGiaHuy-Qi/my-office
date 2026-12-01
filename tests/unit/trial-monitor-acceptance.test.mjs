@@ -147,6 +147,7 @@ describe('Trial Monitoring Swarm Acceptance Suite (Phase 5.1)', () => {
         },
         anomalyDetector: detector,
         storePath,
+        outputDir: tempDir,
         intervalMs: 1000,
       });
 
@@ -179,6 +180,7 @@ describe('Trial Monitoring Swarm Acceptance Suite (Phase 5.1)', () => {
         collector: initialCollector,
         anomalyDetector: detector,
         storePath,
+        outputDir: tempDir,
         intervalMs: 60000,
         now: () => simulatedTime,
       });
@@ -208,6 +210,7 @@ describe('Trial Monitoring Swarm Acceptance Suite (Phase 5.1)', () => {
         },
         anomalyDetector: detector,
         storePath,
+        outputDir: tempDir,
         intervalMs: 60000,
         now: () => simulatedTime,
       });
@@ -558,6 +561,7 @@ describe('Trial Monitoring Swarm Acceptance Suite (Phase 5.1)', () => {
         },
         anomalyDetector: createTrialAnomalyDetector({ now: () => simulatedTime }),
         storePath,
+        outputDir: tempDir,
         intervalMs: 60000, // 60s
         now: () => simulatedTime,
       });
@@ -750,6 +754,7 @@ describe('Trial Monitoring Swarm Acceptance Suite (Phase 5.1)', () => {
         collector,
         anomalyDetector: detector,
         storePath: path.join(tempDir, 'ro-state.json'),
+        outputDir: tempDir,
       });
       assert.equal(scheduler.isReadOnly, true);
       assert.throws(() => scheduler.dispatchTask(), /READ_ONLY_INVARIANT_VIOLATION/);

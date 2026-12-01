@@ -15,6 +15,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { UniversalWorktreeManager } from '../../server/orchestration/workspace/worktree-manager.mjs';
+import { tempRepo } from './temp-repo.mjs';
+
+process.chdir(tempRepo());
+fs.mkdirSync(path.join('tests', 'orchestration'), { recursive: true });
+fs.writeFileSync('tracked.txt', 'user edit\n');
 
 console.log('=== TEST 6: DIRTY REPOSITORY PRESERVATION & SAFETY ===');
 
@@ -39,6 +44,7 @@ fs.writeFileSync(testUserFile, `user actively typing ${Date.now()}`, 'utf8');
 const preparedStatus = await manager.checkMainRepoStatus();
 console.log(`- Prepared Dirty State: Staged=${preparedStatus.stagedCount}, Unstaged=${preparedStatus.unstagedCount}, Untracked=${preparedStatus.untrackedCount}`);
 assert.ok(preparedStatus.stagedCount > 0, 'Must have staged changes for test');
+assert.ok(preparedStatus.unstagedCount > 0, 'Must have unstaged changes for test');
 assert.ok(preparedStatus.untrackedCount > 0, 'Must have untracked changes for test');
 assert.ok(preparedStatus.dirty, 'Repository must be dirty');
 
@@ -69,6 +75,16 @@ assert.equal(
   false,
   'Untracked/user files from main repo must NOT be leaked into isolated worktree'
 );
+assert.equal(
+  fs.existsSync(path.join(ws.worktreePath, 'tests', 'orchestration', '.test-staged-file.txt')),
+  false,
+  'Staged files from main repo must NOT be leaked into isolated worktree'
+);
+assert.equal(
+  fs.existsSync(path.join(ws.worktreePath, 'tests', 'orchestration', '.test-user-editing.txt')),
+  false,
+  'Untracked/user files from main repo must NOT be leaked into isolated worktree'
+);
 
 // 5. Simulate agent work inside the isolated worktree
 const agentArtifact = path.join(ws.worktreePath, 'agent-output.json');
@@ -92,5 +108,6 @@ try { fs.unlinkSync(testUserFile); } catch {}
 const finalStatus = await manager.checkMainRepoStatus();
 console.log(`- Final Status: Main repo preserved with initial dirty files (${finalStatus.totalCount} files)`);
 assert.equal(finalStatus.totalCount, initialStatus.totalCount, 'Main repo uncommitted files must be 100% preserved');
+assert.equal(fs.readFileSync('tracked.txt', 'utf8'), 'user edit\n');
 
 console.log('\n[PASS] Test 6: Dirty repository safety and preservation verified successfully!\n');

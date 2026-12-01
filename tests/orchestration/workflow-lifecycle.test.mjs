@@ -7,10 +7,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createWorkflows } from '../../server/workflows.mjs';
+import { tempDir } from './temp-repo.mjs';
 
 console.log('=== TEST 1: WORKFLOW LIFECYCLE & DAG ENGINE ===');
 
-const testDir = path.resolve(process.cwd(), 'scratch', 'test-workflow-lifecycle');
+const testDir = tempDir();
 fs.mkdirSync(testDir, { recursive: true });
 const storeFile = path.join(testDir, 'workflows.json');
 

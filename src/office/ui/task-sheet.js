@@ -10,6 +10,7 @@ import { who } from './group-chat.js';
 import { TOKEN } from '../net/live.js';
 import { t as tr, locale } from '../../i18n/index.js';
 import { KINDS, AGENTS, recommendFor, agentName, guideTable } from './task-guide.js';
+import { openVideoSheet } from './video-sheet.js';
 
 const q = () => (TOKEN ? `?k=${encodeURIComponent(TOKEN)}` : '');
 let sheet = null;
@@ -157,6 +158,11 @@ export async function openTaskSheet(host, { to = null, text = '' } = {}) {
     });
     kinds.append(b);
   }
+  // a video has its own sheet: what it is about, which AI, Roblox Studio and voice checks, and its progress
+  const videoKind = el('button', 'zc-guide-kind'); videoKind.type = 'button';
+  videoKind.append(el('span', 'zc-guide-icon', '🎬'), el('span', null, tr('chat.video.entry')));
+  videoKind.addEventListener('click', () => { stopMic?.(); clearInterval(workflowRefresh); workflowRefresh = null; sheet.remove(); sheet = null; openVideoSheet(host); });
+  kinds.append(videoKind);
   const photos = [], thumbs = el('div', 'zc-task-thumbs');
   const drawThumbs = () => thumbs.replaceChildren(...photos.map((u, i) => { const t = el('span', 'zc-task-thumb'), img = el('img'), x = el('button', null, '✕'); img.src = u; x.type = 'button'; x.addEventListener('click', () => { photos.splice(i, 1); drawThumbs(); sync(); }); t.append(img, x); return t; }));
   const file = el('input'); file.type = 'file'; file.accept = 'image/*'; file.multiple = true; file.hidden = true;

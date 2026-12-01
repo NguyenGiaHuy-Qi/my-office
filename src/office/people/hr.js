@@ -352,7 +352,7 @@ export function setup() {
       if (!on || this.offstage || this.coming || this.leavingNow || this.job || this.phase === 'walk' || this.after) return;
       if (queue.length && !napOn) meet(this);
     }
-  })({ name: tr('people.staff.hr'), shirt: '#E7C6D3', hair: '#2B2420', style: 'ponytail', acc: null, outfit: 'shirt', pants: '#3A3F4A', shoes: '#1B1B1E' }, '__hr');
+  })({ name: tr('people.staff.hr'), gender: 'female', shirt: '#E7C6D3', hair: '#2B2420', style: 'ponytail', acc: null, outfit: 'shirt', pants: '#3A3F4A', shoes: '#1B1B1E' }, '__hr');
   clockHooks.in = clockIn; clockHooks.out = clockOut; clockHooks.newcomer = newcomer;
   document.fonts?.ready.then(() => { screenKey = plateKey = tabsKey = ''; });
 }

@@ -90,8 +90,8 @@ export function setupReliabilityView() {
   const toggleDrawer = () => {
     const isHidden = drawer.hidden;
     drawer.hidden = !isHidden;
-    if (btnWorkspace) btnWorkspace.setAttribute('aria-pressed', String(!isHidden));
-    if (btnReliability) btnReliability.setAttribute('aria-pressed', String(!isHidden));
+    if (btnWorkspace) btnWorkspace.setAttribute('aria-pressed', String(!drawer.hidden));
+    if (btnReliability) btnReliability.setAttribute('aria-pressed', String(!drawer.hidden));
     if (!drawer.hidden) {
       loadTab(currentTab);
       startPolling();

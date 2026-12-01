@@ -18,7 +18,7 @@ export function setupToolsView() {
   btn.addEventListener('click', () => {
     const isHidden = drawer.hidden;
     drawer.hidden = !isHidden;
-    btn.setAttribute('aria-pressed', String(!isHidden));
+    btn.setAttribute('aria-pressed', String(!drawer.hidden));
     if (!drawer.hidden) {
       loadOverview();
     }

@@ -43,12 +43,16 @@ test('copies declared dependency artifacts into a separate worktree and rejects 
   manager.release(source.worktreePath, source.owner); manager.release(target.worktreePath, target.owner);
 });
 
-test('refuses a dirty source checkout without touching it', async (t) => {
+test('a dirty source checkout keeps its changes and still gets a worktree from HEAD', async (t) => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'office-worktree-dirty-'));
   t.after(() => fs.rm(temp, { recursive: true, force: true }));
-  git(temp, 'init', '-q');
+  git(temp, 'init', '-q'); git(temp, 'config', 'user.email', 'test@example.invalid'); git(temp, 'config', 'user.name', 'Test');
+  await fs.writeFile(path.join(temp, 'README.md'), 'original\n'); git(temp, 'add', 'README.md'); git(temp, 'commit', '-qm', 'initial');
   await fs.writeFile(path.join(temp, 'local.txt'), 'user change');
   const manager = createWorktreeManager({ root: path.join(temp, 'worktrees') });
-  await assert.rejects(manager.create(temp, 'owner'), (e) => e.code === 'dirtyRepository');
+  const wt = await manager.create(temp, 'owner');
+  assert.notEqual(wt.worktreePath, temp);
   assert.equal(await fs.readFile(path.join(temp, 'local.txt'), 'utf8'), 'user change');
+  await assert.rejects(fs.access(path.join(wt.worktreePath, 'local.txt')));
+  manager.release(wt.worktreePath, wt.owner);
 });

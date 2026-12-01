@@ -30,8 +30,10 @@ To see your real sessions, connect Claude Code once: `node bin/cli.mjs install` 
 | `npm start` | Production server (run `npm run build` first). |
 | `npm run lint` | ESLint. |
 | `npm run typecheck` | TypeScript (the `.ts`/`.tsx` files; the JavaScript is not type-checked yet). |
-| `npm test` | Unit tests (`node --test`, no dependencies). |
+| `npm test` | Unit, Antigravity and orchestration tests (`node --test`, no dependencies). Never starts codex, claude or agy; tests that need them are skipped unless `OFFICE_LIVE_CLI=1` (spends real quota). |
 | `npm run test:e2e` | Playwright: the production build in demo mode, in a real browser. Run `npm run build` first. |
+
+Never run bare `node --test`; it also runs `scratch/` and `data/worktrees/`.
 
 CI runs all of these on every pull request.
 

@@ -279,7 +279,8 @@ describe('Phase 8 & 8.1 — Native Agent Execution Adapter & Hardening Tests', (
   });
 
   it('enforces strict cross-agent isolation: Claude cannot inherit Codex credentials and vice versa', () => {
-    const policyEngine = createSecurityPolicyEngine();
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'native-exec-iso-'));
+    const policyEngine = createSecurityPolicyEngine({ policiesPath: path.join(tmpDir, 'policies.json') });
 
     const mixedEnv = {
       CLAUDE_API_TOKEN: 'claude_secret_token_123',
@@ -300,10 +301,13 @@ describe('Phase 8 & 8.1 — Native Agent Execution Adapter & Hardening Tests', (
     assert.equal(codexEnv.SAFE_VAR, 'hello_world');
     assert.equal(codexEnv.CLAUDE_API_TOKEN, undefined, 'Claude token must not leak to Codex');
     assert.equal(codexEnv.ANTHROPIC_API_KEY, undefined, 'Anthropic key must not leak to Codex');
+
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   it('filters internal My Office secrets from child process environment', () => {
-    const policyEngine = createSecurityPolicyEngine();
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'native-exec-env-'));
+    const policyEngine = createSecurityPolicyEngine({ policiesPath: path.join(tmpDir, 'policies.json') });
 
     const dirtyEnv = {
       OFFICE_SECRET_KEY: 'my-office-internal-secret-xyz',
@@ -330,6 +334,8 @@ describe('Phase 8 & 8.1 — Native Agent Execution Adapter & Hardening Tests', (
     assert.equal(sanitized.AUTH_TOKEN, undefined);
     assert.equal(sanitized.PASSWORD, undefined);
     assert.equal(sanitized.BENIGN_FLAG, '1');
+
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   it('ensures read-only native execution profile disallows file write and execution tools', () => {

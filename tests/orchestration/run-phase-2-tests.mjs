@@ -39,7 +39,7 @@ for (const t of tests) {
     execFile(
       process.execPath,
       [path.resolve(process.cwd(), t.file)],
-      { cwd: process.cwd(), timeout: 90000, windowsHide: true },
+      { cwd: process.cwd(), timeout: 90000, windowsHide: true, env: { ...process.env, OFFICE_LIVE_CLI: '1' } },
       (err, stdout, stderr) => {
         const duration = ((Date.now() - start) / 1000).toFixed(2);
         if (err) {

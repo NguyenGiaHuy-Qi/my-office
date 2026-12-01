@@ -51,7 +51,7 @@
     "start": "NODE_ENV=production node server/index.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test",
+    "test": "node --import ./tests/no-provider-cli.mjs --test tests/unit/*.test.mjs tests/antigravity/*.test.mjs tests/orchestration/*.test.mjs",
     "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test --grep @smoke",
     "smoke": "node scripts/smoke.mjs",
@@ -62,7 +62,7 @@
     "node": ">=20.9"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "16.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "three": "0.160.0"
@@ -73,7 +73,7 @@
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "eslint": "9.38.0",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "gifenc": "1.0.3",
     "pngjs": "7.0.0",
     "typescript": "5.9.3"

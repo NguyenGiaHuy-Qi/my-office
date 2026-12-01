@@ -22,10 +22,10 @@ test('rejects cycles, unknown dependency ids, unsupported providers, and unsafe 
   const h = await setup(t);
   assert.equal(h.engine.create(plan([{ id: 'a', dependsOn: ['b'] }, { id: 'b', dependsOn: ['a'] }])).code, 'cycle');
   assert.equal(h.engine.create(plan([{ id: 'a', dependsOn: ['missing'] }])).code, 'invalidTask');
-  assert.equal(h.engine.create(plan([{ id: 'a', provider: 'antigravity' }])).code, 'invalidTask');
+  assert.equal(h.engine.create(plan([{ id: 'a', provider: 'cursor' }])).code, 'invalidTask');
   assert.equal(h.engine.create(plan([{ id: 'absolute', provider: 'codex-cli', expectedArtifacts: ['C:\\outside.txt'] }])).code, 'invalidTask');
   assert.equal(h.engine.create(plan([{ id: 'traversal', provider: 'codex-cli', expectedArtifacts: ['../outside.txt'] }])).code, 'invalidTask');
-  assert.equal(h.engine.create(plan([{ id: 'claude', provider: 'claude', expectedArtifacts: ['result.txt'] }])).code, 'invalidTask');
+  assert.equal(h.engine.create(plan([{ id: 'git-artifact', provider: 'claude', expectedArtifacts: ['.git/config'] }])).code, 'invalidTask');
 });
 
 test('persists an exclusive task claim before dispatch and rejects a second scheduler owner', async (t) => {
@@ -141,14 +141,14 @@ test('maxAttempts=2 prevents a third provider dispatch after repeated scheduler 
 
 test('provider events persist run, workspace, process, output and terminal evidence', async (t) => {
   const h = await setup(t);
-  const made = h.engine.create(plan([{ id: 'claude-task', provider: 'claude' }]));
+  const made = h.engine.create(plan([{ id: 'claude-task', provider: 'claude-code' }]));
   h.engine.start(made.workflow.id); await flush();
   const task = h.engine.get(made.workflow.id).tasks[0];
   const startedAt = Date.now() - 20;
   assert.equal(h.engine.providerChanged({ id: 'claude-run-1', workflowId: made.workflow.id, taskId: task.id, dispatchId: task.dispatchId,
-    provider: 'claude', status: 'running', processStatus: 'running', pid: 77, startedAt, worktreePath: 'C:/tmp/claude-wt', branch: 'myoffice/test' }), true);
+    provider: 'claude-code', status: 'running', processStatus: 'running', pid: 77, startedAt, worktreePath: 'C:/tmp/claude-wt', branch: 'myoffice/test' }), true);
   assert.equal(h.engine.providerChanged({ id: 'claude-run-1', workflowId: made.workflow.id, taskId: task.id, dispatchId: task.dispatchId,
-    provider: 'claude', status: 'completed', processStatus: 'completed', taskStatus: 'success', pid: 77, startedAt,
+    provider: 'claude-code', status: 'completed', processStatus: 'completed', taskStatus: 'success', pid: 77, startedAt,
     endedAt: startedAt + 15, exitCode: 0, worktreePath: 'C:/tmp/claude-wt', branch: 'myoffice/test', result: 'frontend tests passed', output: 'claude output' }), true);
   const saved = h.engine.get(made.workflow.id).tasks[0];
   assert.equal(saved.status, 'completed');
@@ -158,7 +158,7 @@ test('provider events persist run, workspace, process, output and terminal evide
     provider: saved.runs[0].provider, workingDirectory: saved.runs[0].workingDirectory, worktreePath: saved.runs[0].worktreePath,
     branchName: saved.runs[0].branchName, attemptNumber: saved.runs[0].attemptNumber, processId: saved.runs[0].processId,
     startedAt: saved.runs[0].startedAt, completedAt: saved.runs[0].completedAt, exitCode: saved.runs[0].exitCode,
-    outputRef: saved.runs[0].outputRef }, { workflowId: made.workflow.id, taskId: 'claude-task', runId: 'claude-run-1', provider: 'claude',
+    outputRef: saved.runs[0].outputRef }, { workflowId: made.workflow.id, taskId: 'claude-task', runId: 'claude-run-1', provider: 'claude-code',
     workingDirectory: '', worktreePath: 'C:/tmp/claude-wt', branchName: 'myoffice/test', attemptNumber: 1, processId: 77,
     startedAt, completedAt: startedAt + 15, exitCode: 0, outputRef: 'claude-run-1' });
   assert.equal(saved.runs[0].output, 'claude output');

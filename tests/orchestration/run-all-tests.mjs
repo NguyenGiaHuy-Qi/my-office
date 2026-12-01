@@ -26,6 +26,7 @@ for (const testFile of tests) {
   const res = spawnSync(process.execPath, [testFile], {
     stdio: 'inherit',
     windowsHide: true,
+    env: { ...process.env, OFFICE_LIVE_CLI: '1' },
   });
   const duration = ((Date.now() - start) / 1000).toFixed(2);
 

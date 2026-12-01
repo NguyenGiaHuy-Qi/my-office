@@ -33,7 +33,7 @@ export function createTasks({ dataDir, claude, env, onStart, onStep, onDone, onB
     repoRoot: t.repoRoot || '', branch: t.branch || '' });
   /** { dir, text, images: [data URLs], from: { sid, name, fork } | null } -> { ok, task } or { ok: false, code } */
   function start({ dir, text, images = [], from = null, env: extra = null, system = '', stopAfter = false, workflowId = null, workflowTaskId = null,
-    dispatchId = '', worktreePath = '', repoRoot = '', branch = '', workflowTimeoutMs = 0 }) {
+    dispatchId = '', worktreePath = '', repoRoot = '', branch = '', workflowTimeoutMs = 0, addDirs = [], mcpConfig = '', allowTools = [] }) {
     text = String(text || '').trim().slice(0, MAX_TEXT);
     if (!text) return { ok: false, code: 'empty' };
     if (running.size >= max) return { ok: false, code: 'busy' };
@@ -54,7 +54,7 @@ export function createTasks({ dataDir, claude, env, onStart, onStep, onDone, onB
     const e = { ...env(), ...extra }; for (const k of Object.keys(e)) if (e[k] == null) delete e[k];   // (extra: the conversation's own account; null unsets)
     // (stopAfter: a conversation taken from your editor, stopped once done so the editor takes it up again alone)
     const t = { id, dir, text, at: now, startedAt: 0, endedAt: 0, exitCode: null, signal: null, pid: null, from, sid: null, result: '', error: '', buf: '', bin, env: e, prompt, system, stopAfter,
-      mode: workflowId ? 'print' : bg?.want() ? 'bg' : 'print', workflowId, workflowTaskId, dispatchId, worktreePath, repoRoot, branch, timedOut: false };
+      mode: workflowId || mcpConfig ? 'print' : bg?.want() ? 'bg' : 'print', workflowId, workflowTaskId, dispatchId, worktreePath, repoRoot, branch, timedOut: false, addDirs, mcpConfig, allowTools };
     if (workflowId && workflowTimeoutMs > 0) { t.timer = setTimeout(() => { t.timedOut = true; stop(t.id); }, Math.min(30 * 60e3, workflowTimeoutMs)); t.timer.unref?.(); }
     if (t.mode === 'print' && !runPrint(t)) { clearTimeout(t.timer); return { ok: false, code: 'noClaude' }; }
     running.set(id, t); recent.push(now);
@@ -67,7 +67,7 @@ export function createTasks({ dataDir, claude, env, onStart, onStep, onDone, onB
     const { from, system } = t;
     // (from.fork false: carry on that very conversation, one this office started for you, instead of a branch of it)
     const set = printSettings?.(t);
-    const args = ['-p', t.prompt, '--model', process.env.OFFICE_MODEL || 'claude-sonnet-5-5', '--permission-mode', 'acceptEdits', '--allowedTools', ...PRINT_ALLOW, '--disallowedTools', ...PRINT_DENY, '--output-format', 'stream-json', '--verbose', ...(from?.sid ? ['--resume', from.sid, ...(from.fork === false ? [] : ['--fork-session'])] : []), ...(system ? ['--append-system-prompt', system] : []), ...(set ? ['--settings', set] : [])];   // (system: a word from the office, outside the conversation)
+    const args = ['-p', t.prompt, '--model', process.env.OFFICE_MODEL || 'claude-sonnet-5-5', '--permission-mode', 'acceptEdits', '--allowedTools', ...PRINT_ALLOW, ...t.allowTools, '--disallowedTools', ...PRINT_DENY, '--output-format', 'stream-json', '--verbose', ...t.addDirs.flatMap((d) => ['--add-dir', d]), ...(t.mcpConfig ? ['--mcp-config', t.mcpConfig] : []), ...(from?.sid ? ['--resume', from.sid, ...(from.fork === false ? [] : ['--fork-session'])] : []), ...(system ? ['--append-system-prompt', system] : []), ...(set ? ['--settings', set] : [])];   // (system: a word from the office, outside the conversation)
     let proc;
     try { proc = spawnProcess(t.bin.file, args, { cwd: t.dir, env: t.env, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true }); }
     catch { return false; }
@@ -119,7 +119,7 @@ export function createTasks({ dataDir, claude, env, onStart, onStep, onDone, onB
       if (row?.id) { keeps = true; if (row.pid && row.state !== 'working' && row.status !== 'busy') await bg.stop(t.bin.file, row.id, t.env).catch(() => false); }
     }
     const args = ['--bg', ...(t.from?.sid ? ['--resume', t.from.sid] : ['--model', process.env.OFFICE_MODEL || 'claude-sonnet-5-5']),
-      ...(keeps ? [] : ['--settings', bg.settings(), ...(t.system ? ['--append-system-prompt', t.system] : [])]), '--', t.prompt];   // (--: words that start with "-" stay words)
+      ...(keeps ? [] : ['--settings', bg.settings(), ...(t.system ? ['--append-system-prompt', t.system] : [])]), ...t.addDirs.flatMap((d) => ['--add-dir', d]), '--', t.prompt];   // (addDirs: folders it may read and write outside its own)   // (--: words that start with "-" stay words)
     const r = await bg.run(t.bin.file, args, { cwd: t.dir, env: t.env, timeout: 150_000 });   // (a first start of its service may take a while)
     const got = r.code === 0 && parseBackgrounded(r.out);
     if (!got) { fall(bgRefusal(`${r.out}\n${r.err}`)); return; }

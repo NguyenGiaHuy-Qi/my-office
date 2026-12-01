@@ -32,6 +32,7 @@ import { updateAccountant } from '../people/accountant.js';
 import { updateRounds } from '../people/rounds.js';
 import { updateGuard } from '../people/guard.js';
 import { updateHr } from '../people/hr.js';
+import { updateSecretary } from '../people/secretary.js';
 import { updateFoosball } from '../people/foosball.js';
 import { updateGaming } from '../people/gaming.js';
 import { updateBilliards } from '../people/billiards.js';
@@ -169,6 +170,7 @@ export function loop(now = 0) {
   updateRounds();
   updateGuard(dt);
   updateHr();
+  updateSecretary();
   updateFoosball(dt);
   updateGaming(dt);
   updateBilliards(dt);

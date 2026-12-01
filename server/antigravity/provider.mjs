@@ -22,7 +22,7 @@ export const PROFILES = {
 
 const MAX_DIFF = 200_000;
 // Verified on agy 1.5.18: print mode auto-denies tools needing the "command" permission (no prompt possible).
-const HEADLESS_NOTE = 'My Office headless session: shell/terminal commands are auto-denied here. Use your file read, search, write and edit tools only; do not run commands, installs or tests. End with a short summary of what you changed.';
+const HEADLESS_NOTE = 'My Office headless session: shell/terminal commands are auto-denied here. Use your file read, search, write and edit tools only; do not run commands, installs or tests. Do not read, list or search anything outside the workspace root, including global skills, rules or config folders; such access is denied and ends your turn. End with a short summary of what you changed.';
 const clip = (s, n) => String(s || '').slice(0, n);
 // Observed live: with long paths the model sometimes drops path segments and writes outside the worktree.
 const workspaceNote = (s) => `Your workspace root is exactly: ${s.workspace.workingDirectory}\nCreate and edit files only inside it, and prefer paths relative to it (for example src/file.js).`;
@@ -129,7 +129,10 @@ export function createAntigravityProvider({
       cwd: s.workspace.workingDirectory, timeoutMs: s.timeoutMs, spawnImpl,
       onEvent: (e) => {
         acc.push(e);
-        if (e.type === 'init' && e.conversationId && !s.conversationId) sessions.update(s.id, { conversationId: e.conversationId });
+        if (e.type === 'init') {
+          if (e.conversationId && !s.conversationId) sessions.update(s.id, { conversationId: e.conversationId });
+          turn.model = e.model || turn.model || null;
+        }
         sessions.event(s.id, e); emit('event', s, { event: e });
       },
       onStderr: (t) => { stderrTail = (stderrTail + t).slice(-8000); },

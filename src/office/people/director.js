@@ -52,7 +52,7 @@ export function setup() {
   paperDocM = mat('#FBFBF7', { roughness: 0.9 });
   Director = class Director extends Worker {
     constructor() {
-      super({ name: tr('people.director'), shirt: '#2B3A55', hair: '#3A3A40', style: 'plain', acc: 'glasses', outfit: 'suit', pants: '#262B35', shoes: '#1B1B1E' }, { id: '__director' });
+      super({ name: tr('people.director'), gender: 'male', shirt: '#2B3A55', hair: '#3A3A40', style: 'plain', acc: 'glasses', outfit: 'suit', pants: '#262B35', shoes: '#1B1B1E' }, { id: '__director' });
       this.tagEl.classList.add('tag--boss'); this.tagDot.style.background = '#E2B04A';
       this.queue = []; this.job = null; this.given = 0; this.reports = 0; this.nextIdle = 0;
       this.pos.set(DIR_HOME.x, DIR_HOME.z); this.spot = DIR_HOME; this.pose = 'sit'; this.station = 'home'; this.anim = 'type';

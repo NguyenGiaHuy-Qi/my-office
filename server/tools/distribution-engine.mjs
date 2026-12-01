@@ -428,6 +428,7 @@ export function createDistributionEngine({
   }
 
   return {
+    adapters,
     registerAdapter,
     listAdapters,
     getDetectedAgents,

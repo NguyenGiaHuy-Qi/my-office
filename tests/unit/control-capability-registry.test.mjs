@@ -94,15 +94,16 @@ test('Capability Registry: Truthful status modeling across all 4 providers', asy
     assert.equal(codexApp.capabilities.cancel.available, false);
   });
 
-  await t.test('Antigravity is strictly observer: start, cancel, and pause are unsupported', () => {
+  await t.test('Antigravity can start and cancel, but steer and pause stay unsupported', () => {
     const agy = registry.getAgent('antigravity');
     assert.equal(agy.agentId, 'antigravity');
     assert.equal(agy.capabilities.observe.available, true);
     assert.equal(agy.capabilities.inspect_session.available, true);
-    assert.equal(agy.capabilities.start.available, false);
-    assert.equal(agy.capabilities.start.status, 'unsupported');
-    assert.match(agy.capabilities.start.reason, /integrated as an observer/);
+    assert.equal(agy.capabilities.start.available, true);
+    assert.equal(agy.capabilities.cancel.available, true);
+    assert.equal(agy.capabilities.steer.available, false);
     assert.equal(agy.capabilities.pause.available, false);
+    assert.match(agy.capabilities.pause.reason, /pause API/);
   });
 
   await t.test('isOperationAllowed accurately gates execution', () => {
@@ -110,7 +111,8 @@ test('Capability Registry: Truthful status modeling across all 4 providers', asy
     assert.equal(registry.isOperationAllowed('claude-code', 'pause').allowed, false);
     assert.equal(registry.isOperationAllowed('codex-cli', 'steer').allowed, false);
     assert.equal(registry.isOperationAllowed('codex-app', 'start').allowed, false);
-    assert.equal(registry.isOperationAllowed('antigravity', 'start').allowed, false);
+    assert.equal(registry.isOperationAllowed('antigravity', 'start').allowed, true);
+    assert.equal(registry.isOperationAllowed('antigravity', 'steer').allowed, false);
     assert.equal(registry.isOperationAllowed('antigravity', 'observe').allowed, true);
   });
 });

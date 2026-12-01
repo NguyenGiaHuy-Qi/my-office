@@ -28,13 +28,28 @@ export const codexAppAdapter = {
     const skillsDir = path.join(home, 'skills');
     const skillsExists = fs.existsSync(skillsDir);
 
-    // Look for desktop executable in standard Windows directories
+    // Look for desktop executable in standard Windows directories or WindowsApps package
     const desktopPaths = [
       path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Codex', 'Codex.exe'),
       path.join(process.env.ProgramFiles || '', 'Codex', 'Codex.exe'),
       path.join(process.env['ProgramFiles(x86)'] || '', 'Codex', 'Codex.exe'),
     ];
     let executablePath = desktopPaths.find((p) => fs.existsSync(p)) || findHostBinary('codex-app');
+
+    if (!executablePath) {
+      const winApps = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WindowsApps');
+      if (fs.existsSync(winApps)) {
+        try {
+          const entries = fs.readdirSync(winApps);
+          const codexDir = entries.find((e) => e.toLowerCase().includes('openai.codex'));
+          if (codexDir) {
+            executablePath = path.join(winApps, codexDir, 'chatgpt-desktop.exe');
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
 
     const statuses = ['SUPPORTED'];
     if (homeExists) statuses.push('PRESENT');

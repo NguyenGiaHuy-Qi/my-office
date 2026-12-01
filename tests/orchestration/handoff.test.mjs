@@ -11,6 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHandoffEngine } from '../../server/orchestration/engine/handoff-engine.mjs';
 import { UniversalWorktreeManager } from '../../server/orchestration/workspace/worktree-manager.mjs';
+import { tempRepo } from './temp-repo.mjs';
+
+process.chdir(tempRepo());
 
 console.log('=== TEST E: MULTI-AGENT HANDOFF PIPELINE TEST ===');
 

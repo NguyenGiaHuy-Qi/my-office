@@ -8,10 +8,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createWorkflows } from '../../server/workflows.mjs';
+import { tempDir } from './temp-repo.mjs';
 
 console.log('=== TEST 12: INTERRUPTED WORKFLOW RECOVERY & PERSISTENCE ===');
 
-const testDir = path.resolve(process.cwd(), 'scratch', 'test-recovery');
+const testDir = tempDir();
 fs.mkdirSync(testDir, { recursive: true });
 const storeFile = path.join(testDir, 'workflows.json');
 

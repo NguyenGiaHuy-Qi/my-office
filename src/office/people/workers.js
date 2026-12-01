@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { makeChibi, chibiPose, applyChibiPose, wearOuter, wearHat, wearLanyard, disposeChibi } from './chibi-rig.js';
+import { cleanCfg, load as loadWardrobe, presetFor } from './wardrobe.js';
+import { skillById } from './skills.js';
 import { state } from '../core/state.js';
 import { PRO, SEASON, V2, el, fmtAgo, nowMs, officeNow, rand, randInt, reduceMotion, replay, short, tint, wrapAngle } from '../core/env.js';
 import { ACT, ANIM_AT, bubbleText, verb } from '../ui/event-text.js';
@@ -21,7 +23,7 @@ import { modelFamily } from '../../shared/model-name.js';
 
 /* ---------- workers ---------- */
 export const PALETTE = ['#6A8042', '#E8742A', '#3F7CC4', '#8C4FA8', '#D64550', '#2A9D8F', '#C9A227', '#5B6CD8', '#B5651D', '#C2577A', '#3E8E7E', '#7A6FD0'];
-const HAIRS = ['#3B2618', '#1E1E24', '#9A4A24', '#E2B04A', '#5A3825', '#2B2B2B', '#C2703D', '#7A4E2D'];
+export const HAIRS = ['#3B2618', '#1E1E24', '#9A4A24', '#E2B04A', '#5A3825', '#2B2B2B', '#C2703D', '#7A4E2D'];
 const STYLES = ['bob', 'spiky', 'ponytail', 'bun', 'plain', 'curly'];
 const ACCS = ['headphones', 'glasses', 'beanie', 'cap', null, null, null];
 // set by outings.js (with the city outside): home(w, gone) takes someone leaving out by the street (true if it does),
@@ -67,14 +69,21 @@ export function updateZs(dt) {
     if (z.life <= 0) { scene.remove(z.s); z.s.material.dispose(); zs.splice(i, 1); }
   }
 }
-function lookOf(s) { const h = hash(s.name); return { shirt: colorOf(s), hair: HAIRS[h % HAIRS.length], style: STYLES[(h >>> 3) % STYLES.length], acc: ACCS[(h >>> 7) % ACCS.length], coat: COATS[(h >>> 11) % COATS.length], bag: BAGS[(h >>> 15) % BAGS.length] }; }
+function lookOf(s, store = loadWardrobe()) {
+  const h = hash(s.name);
+  const base = { shirt: colorOf(s), hair: HAIRS[h % HAIRS.length], style: STYLES[(h >>> 3) % STYLES.length], acc: ACCS[(h >>> 7) % ACCS.length], coat: COATS[(h >>> 11) % COATS.length], bag: BAGS[(h >>> 15) % BAGS.length] };
+  const p = presetFor(store, s.name);
+  return p ? { ...base, ...cleanCfg(p.cfg) } : base;
+}
 export const workers = new Map();   // session id -> Worker
 export const npcs = [];             // people who aren't sessions: the director on the company floor
 export const subs = new Map();      // subagent id -> Worker
 export const sessions = new Map();  // session id -> latest session object from the server
 export let Worker;
 export function addWorker(s, walkIn) {
-  const w = new Worker({ name: s.name, ...lookOf(s) }, { id: s.id });
+  const store = loadWardrobe();
+  const p = presetFor(store, s.name);
+  const w = new Worker({ name: s.name, ...lookOf(s, store), skill: p?.skill || null }, { id: s.id });
   if (s.desk >= 0) chairs[s.desk].color.set(colorOf(s));
   const home = w.homeSpot();
   if (walkIn) {
@@ -193,6 +202,7 @@ export function setup() {
       this.tagDot = el('i'); this.tagDot.style.background = cfg.shirt;
       this.tagText = document.createTextNode(cfg.name);
       this.tagEl.append(this.tagDot, this.tagText);
+      if (cfg.skill) this.setSkill(cfg.skill);
       this.tagObj = new CSS2DObject(this.tagEl); this.tagObj.position.set(0, 2.0, 0); root.add(this.tagObj);
       this.zT = rand(0, 1.5);
       const bw = el('div', 'bubble-wrap'); this.bubbleEl = el('div', 'bubble'); bw.append(this.bubbleEl);
@@ -217,6 +227,13 @@ export function setup() {
       if (this.team === n) return; this.team = n;
       if (!this.teamEl) { this.teamEl = el('span', 'tag-team'); this.tagEl.append(this.teamEl); }
       this.teamEl.hidden = !n; this.teamEl.textContent = n ? tr('people.team', { n }) : '';
+    }
+    setSkill(id) {
+      const sk = skillById(id), next = sk ? sk.id : null;
+      if (this.skill === next) return; this.skill = next;
+      if (!this.skillEl) { this.skillEl = el('span', 'tag-skill'); this.tagEl.append(this.skillEl); }
+      this.skillEl.hidden = !sk; this.skillEl.dataset.status = sk?.status || '';
+      this.skillEl.textContent = sk ? (sk.status === 'planned' ? `${sk.name} · ${tr('people.skillSoon')}` : sk.name) : '';
     }
     // stuck in a loop (server/loops.mjs): a red "kẹt" on the name tag, and said out loud once when it starts
     setStuck(st) {
@@ -552,4 +569,20 @@ export function setup() {
       this.root.rotation.y = this.face; this.root.rotation.z = pose.tilt;
     }
   };
+  const WARDROBE_KEYS = ['outfit', 'style', 'acc', 'skin', 'iris', 'shirt', 'pants', 'shoes', 'hair', 'tie', 'trim', 'apron', 'coat', 'bag', 'gender', 'bottom', 'socks', 'shoe', 'handbag', 'handbagColor', 'pattern', 'patternColor', 'collar', 'phone'];
+  window.addEventListener('office:wardrobe', () => {
+    const store = loadWardrobe();
+    for (const w of workers.values()) {
+      const s = sessions.get(w.id) || { name: w.cfg.name, desk: -1 };
+      w.setSkill(presetFor(store, s.name)?.skill || null);
+      const next = lookOf(s, store);
+      const nextCfg = { ...w.cfg };
+      for (const k of WARDROBE_KEYS) delete nextCfg[k];
+      Object.assign(nextCfg, next, { name: w.cfg.name });
+      if (JSON.stringify(w.cfg) === JSON.stringify(nextCfg)) continue;
+      w.cfg = nextCfg;
+      if (w.tagDot) w.tagDot.style.background = nextCfg.shirt;
+      w.rebuild();
+    }
+  });
 }

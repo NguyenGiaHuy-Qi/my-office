@@ -48,9 +48,13 @@ export default function AntigravityDrawer() {
 
         <div className="agy-pane" id="agy-pane-run" hidden>
           <form id="agy-run-form" className="tools-section agy-form">
-            <label>Project folder (a git repository; the task runs in its own worktree)
-              <input name="dir" type="text" required autoComplete="off" placeholder="D:\\path\\to\\repo" />
-            </label>
+            <div className="dev-dir-field">
+              <label htmlFor="agy-run-dir">Project folder (a git repository; the task runs in its own worktree)</label>
+              <div className="dev-dir-row">
+                <input id="agy-run-dir" name="dir" type="text" required autoComplete="off" placeholder={'D:\\path\\to\\repo'} />
+                <button type="button" className="tb-btn dev-pick-btn" data-pick-for="agy-run-dir" title="Pick folder" aria-label="Pick project folder"><span data-icon="folder"></span></button>
+              </div>
+            </div>
             <label>Execution profile
               <select name="profile" defaultValue="autonomous">
                 <option value="autonomous">Autonomous CLI</option>
@@ -81,7 +85,13 @@ export default function AntigravityDrawer() {
         <div className="agy-pane" id="agy-pane-pipelines" hidden>
           <form id="agy-pipe-form" className="tools-section agy-form">
             <b>Claude → Antigravity → Codex pipeline</b>
-            <label>Project folder <input name="dir" type="text" required autoComplete="off" /></label>
+            <div className="dev-dir-field">
+              <label htmlFor="agy-pipe-dir">Project folder</label>
+              <div className="dev-dir-row">
+                <input id="agy-pipe-dir" name="dir" type="text" required autoComplete="off" placeholder={'D:\\path\\to\\repo'} />
+                <button type="button" className="tb-btn dev-pick-btn" data-pick-for="agy-pipe-dir" title="Pick folder" aria-label="Pick project folder"><span data-icon="folder"></span></button>
+              </div>
+            </div>
             <label>Master task <textarea name="masterTask" rows={4} required></textarea></label>
             <label>Test command (optional, runs in each worktree) <input name="testCommand" type="text" autoComplete="off" placeholder="node --test" /></label>
             <button type="submit" className="tb-btn">Start pipeline</button>

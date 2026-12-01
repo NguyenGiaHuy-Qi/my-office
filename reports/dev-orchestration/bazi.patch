@@ -1,0 +1,3546 @@
+diff --git a/app/layout.tsx b/app/layout.tsx
+index f627969..47d19d5 100644
+--- a/app/layout.tsx
++++ b/app/layout.tsx
+@@ -27,6 +27,7 @@ import '@/styles/mac.css';
+ import '@/styles/burn.css';
+ import '@/styles/vault.css';
+ import '@/styles/modal.css';
++import '@/styles/bazi.css';
+ import '@/styles/replay.css';
+ import '@/styles/photo.css';
+ import '@/styles/tips.css';
+diff --git a/app/page.tsx b/app/page.tsx
+index 284329a..419dcd9 100644
+--- a/app/page.tsx
++++ b/app/page.tsx
+@@ -14,6 +14,7 @@ import ReliabilityDrawer from '@/components/office/ReliabilityDrawer';
+ import AntigravityDrawer from '@/components/office/AntigravityDrawer';
+ import DevDrawer from '@/components/office/DevDrawer';
+ import StudioDrawer from '@/components/office/StudioDrawer';
++import BaziPanel from '@/components/office/BaziPanel';
+ import PhoneModal from '@/components/office/PhoneModal';
+ import WrappedModal from '@/components/office/WrappedModal';
+ import Toast from '@/components/office/Toast';
+@@ -40,6 +41,7 @@ export default function OfficePage() {
+       <AntigravityDrawer />
+       <DevDrawer />
+       <StudioDrawer />
++      <BaziPanel />
+       <PhoneModal />
+       <WrappedModal />
+       <Toast />
+diff --git a/src/components/office/BaziPanel.tsx b/src/components/office/BaziPanel.tsx
+new file mode 100644
+index 0000000..521cae4
+--- /dev/null
++++ b/src/components/office/BaziPanel.tsx
+@@ -0,0 +1,101 @@
++// Static markup for the Secretary's BaZi ("Coi bát tự") quick reading modal.
++// src/office/ui/bazi-view.js binds inputs, computes charts locally, and fills the result pane.
++export default function BaziPanel() {
++  return (
++    <div className="modal bazi-modal" id="bazi-modal" hidden>
++      <div className="bazi-card" id="bazi-card" role="dialog" aria-modal="true" aria-labelledby="bazi-title">
++        <header className="bazi-head">
++          <div className="bazi-title-wrap">
++            <h2 id="bazi-title">✦ Bát tự · Tứ trụ</h2>
++            <span className="bazi-role-pill">Thư ký</span>
++          </div>
++          <button className="bazi-close" id="bazi-close" type="button" data-close aria-label="Đóng">×</button>
++        </header>
++
++        <div className="bazi-grid">
++          <form className="bazi-left" id="bazi-form" noValidate>
++            <div className="bazi-field">
++              <span className="bazi-label">Giới tính</span>
++              <div className="bazi-seg" role="group" aria-label="Giới tính">
++                <button type="button" className="bazi-seg-btn" id="bazi-gender-m" data-bazi-gender="male" aria-pressed="true">Nam</button>
++                <button type="button" className="bazi-seg-btn" id="bazi-gender-f" data-bazi-gender="female" aria-pressed="false">Nữ</button>
++              </div>
++            </div>
++
++            <div className="bazi-field">
++              <span className="bazi-label">Lịch</span>
++              <div className="bazi-seg" role="group" aria-label="Loại lịch">
++                <button type="button" className="bazi-seg-btn" id="bazi-cal-solar" data-bazi-cal="solar" aria-pressed="true">Dương lịch</button>
++                <button type="button" className="bazi-seg-btn" id="bazi-cal-lunar" data-bazi-cal="lunar" aria-pressed="false">Âm lịch</button>
++              </div>
++              <label className="bazi-check" id="bazi-leap-wrap" hidden>
++                <input type="checkbox" id="bazi-leap" />
++                <span>Tháng nhuận</span>
++              </label>
++            </div>
++
++            <div className="bazi-field">
++              <span className="bazi-label">Ngày sinh</span>
++              <div className="bazi-date-row">
++                <label className="bazi-sub-field">
++                  <span>Ngày</span>
++                  <input type="number" id="bazi-day" min={1} max={31} inputMode="numeric" placeholder="Ngày" required />
++                </label>
++                <label className="bazi-sub-field">
++                  <span>Tháng</span>
++                  <input type="number" id="bazi-month" min={1} max={12} inputMode="numeric" placeholder="Tháng" required />
++                </label>
++                <label className="bazi-sub-field bazi-sub-field--year">
++                  <span>Năm</span>
++                  <input type="number" id="bazi-year" min={1900} max={2100} inputMode="numeric" placeholder="Năm" required />
++                </label>
++              </div>
++            </div>
++
++            <div className="bazi-field">
++              <div className="bazi-label-row">
++                <span className="bazi-label">Giờ sinh</span>
++                <label className="bazi-check bazi-check--inline">
++                  <input type="checkbox" id="bazi-time-unknown" />
++                  <span>Không rõ giờ</span>
++                </label>
++              </div>
++              <div className="bazi-time-row">
++                <label className="bazi-sub-field">
++                  <span>Giờ</span>
++                  <input type="number" id="bazi-hour" min={0} max={23} inputMode="numeric" placeholder="Giờ" />
++                </label>
++                <span className="bazi-colon" aria-hidden="true">:</span>
++                <label className="bazi-sub-field">
++                  <span>Phút</span>
++                  <input type="number" id="bazi-minute" min={0} max={59} inputMode="numeric" placeholder="Phút" />
++                </label>
++              </div>
++            </div>
++
++            <div className="bazi-field">
++              <label className="bazi-label" htmlFor="bazi-place">Nơi sinh</label>
++              <select className="bazi-select" id="bazi-place"></select>
++              <div className="bazi-custom-place" id="bazi-custom-place" hidden>
++                <label className="bazi-sub-field">
++                  <span>Kinh độ (°Đ + / °T −)</span>
++                  <input type="number" id="bazi-lon" min={-180} max={180} step="0.1" defaultValue="105.0" />
++                </label>
++                <label className="bazi-sub-field">
++                  <span>Múi giờ UTC</span>
++                  <input type="number" id="bazi-utc" min={-12} max={14} step="0.5" defaultValue="7" />
++                </label>
++              </div>
++            </div>
++
++            <p className="bazi-error" id="bazi-error" role="alert" hidden></p>
++
++            <button className="bazi-submit" id="bazi-submit" type="submit">Lập Bát Tự</button>
++          </form>
++
++          <section className="bazi-right" id="bazi-right" aria-live="polite"></section>
++        </div>
++      </div>
++    </div>
++  );
++}
+diff --git a/src/i18n/locales/en/people.js b/src/i18n/locales/en/people.js
+index a1d69be..06e88c1 100644
+--- a/src/i18n/locales/en/people.js
++++ b/src/i18n/locales/en/people.js
+@@ -226,6 +226,7 @@ export default {
+       'Taking a quick stroll around the floor~',
+       'Stepping out for a breath of fresh air~',
+     ],
++    secretaryBazi: 'Let me read your bazi ✨',
+     secretaryBye: ["I'm heading home, see you tomorrow!", 'Done for the day, good night!'],
+     desk: 'RECEPTION',
+     greet: ['Hello!', 'Good to see you!', 'Come on in!'],
+diff --git a/src/i18n/locales/vi/people.js b/src/i18n/locales/vi/people.js
+index feb432b..6c48549 100644
+--- a/src/i18n/locales/vi/people.js
++++ b/src/i18n/locales/vi/people.js
+@@ -212,6 +212,7 @@ export default {
+       'Đứng dậy đi lại xíu cho tỉnh táo~',
+       'Đi một vòng coi anh chị làm việc sao rồi~',
+     ],
++    secretaryBazi: 'Để em xem bát tự cho anh/chị nhé ✨',
+     secretaryBye: ['Em xin phép về ạ, chào cả nhà!', 'Hết giờ rồi, thư ký về đây ạ!'],
+     desk: 'LỄ TÂN',
+     greet: ['Chào anh chị ạ!', 'Em chào anh chị ạ!', 'Mời anh chị vô ạ!'],
+diff --git a/src/office/main.js b/src/office/main.js
+index 8e7e150..574793a 100644
+--- a/src/office/main.js
++++ b/src/office/main.js
+@@ -112,6 +112,7 @@ import * as uiWhiteboard from './ui/whiteboard.js';
+ import * as uiLookSwitch from './ui/look-switch.js';
+ import * as uiSettings from './ui/settings.js';
+ import * as uiWrapped from './ui/wrapped.js';
++import * as uiBaziView from './ui/bazi-view.js';
+ import * as uiPhoto from './ui/photo.js';
+ import * as uiTimelapse from './ui/timelapse.js';
+ import * as uiGroupChat from './ui/group-chat.js';
+@@ -246,6 +247,7 @@ const MODULES = [
+   uiLookSwitch,
+   uiSettings,
+   uiWrapped,
++  uiBaziView,
+   uiPhoto,
+   uiTimelapse,
+   uiGroupChat,
+diff --git a/src/office/people/chibi-rig.js b/src/office/people/chibi-rig.js
+index 47e5155..c735e3f 100644
+--- a/src/office/people/chibi-rig.js
++++ b/src/office/people/chibi-rig.js
+@@ -109,30 +109,48 @@ function sweep(points, radius, segs = 24, radial = 12) {
+   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+   return g;
+ }
+-// Solid manifold back-hair drape (closed rounded crescent cross-section wrapping ~202° behind scalp down to back/waist).
++const smooth01 = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
++// Solid manifold back-hair drape (closed rounded crescent cross-section blending flush into hairShell and draping behind nape/waist).
+ function hairVolumeGeo(HR, D, isWavy) {
+   const R = D.R, toy = D.R > 0.4;
++  const cheek = toy ? 0.1 : 0.06, chin = toy ? 0.05 : 0.2;
++  const shapeX = (t) => { const lo = Math.max(0, -t); return 1 + cheek * Math.sin(Math.PI * Math.min(1, lo * 1.4)) - chin * lo ** 3; };
+   const tBack = toy ? 0.256 : 0.196;
++  const topY = R * 0.24;
+   const baseDrop = isWavy ? D.headY * 0.58 : D.headY - 0.09;
+-  const NJ = 26, NP = 40;
++  const NJ = 28, NP = 40;
+   const pos = [], idx = [];
+   for (let j = 0; j <= NJ; j++) {
+     const v = j / NJ;
+-    const sBlend = Math.min(1, v / 0.32), b = sBlend * sBlend * (3 - 2 * sBlend);
+-    const halfArc = (1 - b) * 1.76 + b * 1.18;
+-    const halfW = (1 - b) * (HR * D.sx * 0.99) + b * (D.shX * (1.1 - 0.2 * Math.max(0, (v - 0.28) / 0.72)));
+-    const thick = (v < 0.15 ? 0.055 : 0.072 * (1 - 0.65 * Math.max(0, (v - 0.25) / 0.75))) * (v === NJ ? 0.2 : 1);
++    const outEase = smooth01(v / 0.28);
++    // Keep wide width across lower skull & nape so toy lower-back head/neck skin never peeks through
++    const b = smooth01(toy ? (v - 0.16) / 0.62 : (v - 0.08) / 0.44);
++    const yBase = topY - v * (baseDrop + topY);
++    const sphFactor = Math.sqrt(Math.max(0.7, 1 - Math.max(0, yBase / (HR * D.sy)) ** 2));
++    const rScale = (0.93 + 0.07 * smooth01(v / 0.24)) * sphFactor;
++    const halfArc = (1 - b) * (1.56 + 0.16 * outEase) + b * (toy ? 1.24 : 1.18);
++    const tailW = Math.max(D.shX * (toy ? 1.2 : 1.1), R * D.sx * (toy ? 0.58 : 0.68)) * (1 - 0.14 * Math.max(0, (v - 0.45) / 0.55));
++    const napeFade = 1 - smooth01((-yBase - R * D.sy * 0.74) / (R * D.sy * 0.44));
++    const tSk = Math.max(-0.96, Math.min(0.96, yBase / (R * D.sy)));
++    const radSk = Math.sqrt(Math.max(0, 1 - tSk * tSk));
++    const skMinW = (R * D.sx * shapeX(tSk) * radSk + R * (toy ? 0.08 : 0.06)) * napeFade * outEase;
++    const skMinZ = (R * D.sz * radSk + R * (toy ? 0.075 : 0.05)) * napeFade * outEase;
++    const halfW = Math.max((1 - b) * (HR * D.sx * rScale) + b * tailW, skMinW);
++    // Smooth zero-thickness pinch at top inside shell, easing into full lower drape with no step at ear height
++    const thick = 0.066 * outEase * (1 - 0.62 * Math.max(0, (v - 0.30) / 0.70)) * (v === NJ ? 0.15 : 1);
+     const wvX = isWavy ? Math.sin(v * Math.PI * 2.4 + 0.6) * R * 0.042 * b : 0;
+     const wvZ = isWavy ? Math.sin(v * Math.PI * 3.0) * R * 0.055 * b : 0;
++    const cosMul = (1 - b) * 1.0 + b * 0.58;
+     for (let k = 0; k <= NP; k++) {
+       const th = -(k / NP) * Math.PI * 2;
+       const u = Math.cos(th), sinT = Math.sin(th);
+       const alpha = u * halfArc;
+       const flute = sinT < 0 ? Math.cos(u * Math.PI * 5) * 0.008 * (-sinT) * b : 0;
+       const drop = baseDrop * (1 - 0.13 * u * u * b);
+-      const y = R * 0.14 - v * (drop + R * 0.14);
++      const y = topY - v * (drop + topY);
+       const x = halfW * Math.sin(alpha) + wvX;
+-      const zMid = -((1 - b) * (HR * D.sz * 0.9 * Math.cos(alpha * 0.8) + R * 0.02) + b * (tBack + 0.054) * Math.cos(alpha * 0.55)) + wvZ;
++      const zShell = (1 - b) * (HR * D.sz * rScale * Math.cos(alpha * cosMul) + R * 0.02) + b * (tBack + 0.054) * Math.cos(alpha * cosMul);
++      const zMid = -Math.max(zShell, skMinZ * Math.cos(alpha * 0.65)) + wvZ;
+       const z = zMid + sinT * thick * 0.5 - flute;
+       pos.push(x, y, z);
+     }
+@@ -150,6 +168,100 @@ function hairVolumeGeo(HR, D, isWavy) {
+   g.computeVertexNormals();
+   return g;
+ }
++// Watertight thin curved fringe lock hugging skull surface `surf(x, y)`.
++function bangLockGeo(R, D, surf, x0, x1, yTop, yBot, liftOut, thick) {
++  const NU = 6, NV = 10, pos = [], idx = [];
++  const sampleFace = (isBack) => {
++    for (let iv = 0; iv <= NV; iv++) {
++      const v = iv / NV;
++      const y = yTop + (yBot - yTop) * v;
++      const tEdge = Math.sin(Math.PI * (0.12 + 0.76 * (iv / NV)));
++      const yClamp = Math.min(R * D.sy * 0.95, y);
++      for (let iu = 0; iu <= NU; iu++) {
++        const u = iu / NU;
++        const x = x0 + (x1 - x0) * u;
++        const pillow = Math.sin(Math.PI * u) * 0.006 * R * tEdge;
++        const zSurf = surf(x, yClamp);
++        const lift = (1 - v) * (liftOut + 0.012 * R) + v * liftOut + pillow;
++        const z = zSurf + (isBack ? Math.max(0.012 * R, lift - thick) : lift);
++        pos.push(x, y, z);
++      }
++    }
++  };
++  sampleFace(false);
++  const backOff = (NU + 1) * (NV + 1);
++  sampleFace(true);
++  const st = NU + 1;
++  for (let iv = 0; iv < NV; iv++) {
++    for (let iu = 0; iu < NU; iu++) {
++      const a = iv * st + iu, b = a + 1, c = a + st, d = c + 1;
++      idx.push(a, c, b, b, c, d);
++      const a2 = backOff + a, b2 = backOff + b, c2 = backOff + c, d2 = backOff + d;
++      idx.push(a2, b2, c2, b2, d2, c2);
++    }
++  }
++  for (let iu = 0; iu < NU; iu++) {
++    idx.push(iu, iu + 1, backOff + iu, iu + 1, backOff + iu + 1, backOff + iu);
++    const bot = NV * st + iu;
++    idx.push(bot, backOff + bot, bot + 1, bot + 1, backOff + bot, backOff + bot + 1);
++  }
++  for (let iv = 0; iv < NV; iv++) {
++    const l = iv * st, ln = (iv + 1) * st;
++    idx.push(l, backOff + l, ln, ln, backOff + l, backOff + ln);
++    const r = l + NU, rn = ln + NU;
++    idx.push(r, rn, backOff + r, rn, backOff + rn, backOff + r);
++  }
++  const g = new THREE.BufferGeometry();
++  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
++  g.setIndex(idx);
++  g.computeVertexNormals();
++  return g;
++}
++// Seated skirt lap+front bridge surface (in hip-aligned coordinates: -y is forward toward knees, +z is up over thighs).
++function skirtBridgeGeo(D, seatR, bridgeLen, cut) {
++  const NU = 24, NV = 20;
++  const wStart = seatR;
++  const wEnd = D.hipX + D.legR * (cut === 'pencil' ? 1.04 : 1.16);
++  const zTopWaist = Math.min(0.146, D.legR * 1.4);
++  const zTopKnee = D.legR * (cut === 'pencil' ? 1.12 : 1.16);
++  const pos = [], uv = [], idx = [];
++  for (let iv = 0; iv <= NV; iv++) {
++    const s = iv / NV;
++    const isLip = s > 0.72;
++    const v = isLip ? 1 : s / 0.72;
++    const lipT = isLip ? (s - 0.72) / 0.28 : 0;
++    const halfW = wStart + (wEnd - wStart) * v;
++    const zTopClear = zTopWaist + (zTopKnee - zTopWaist) * smooth01(v / 0.65);
++    for (let iu = 0; iu <= NU; iu++) {
++      const u = (iu / NU) * 2 - 1;
++      const au = Math.abs(u);
++      const x = u * halfW;
++      const pleat = cut === 'pleated' ? Math.cos(u * Math.PI * 7) * 0.008 * v * (1 - lipT * 0.6) : 0;
++      const sideDrop = au > 0.68 ? smooth01((au - 0.68) / 0.32) * D.legR * 1.48 : 0;
++      const zArch = zTopClear * (1 - 0.08 * u * u) - sideDrop + pleat;
++      const centerDip = Math.max(0, 1 - (Math.abs(x) / (D.hipX * 1.15 + 1e-4)) ** 2);
++      const zLipTarget = Math.min(zArch, -D.legR * (0.28 + 0.64 * centerDip));
++      const z = zArch + (zLipTarget - zArch) * smooth01(lipT);
++      const yBase = 0.036 * (1 - v) - bridgeLen * v;
++      const y = yBase - Math.sin(Math.PI * 0.85 * lipT) * 0.022 * (1 - 0.35 * au * au);
++      pos.push(x, y, z);
++      uv.push(iu / NU, s);
++    }
++  }
++  const st = NU + 1;
++  for (let iv = 0; iv < NV; iv++) {
++    for (let iu = 0; iu < NU; iu++) {
++      const a = iv * st + iu, b = a + 1, c = a + st, d = c + 1;
++      idx.push(a, c, b, b, c, d);
++    }
++  }
++  const g = new THREE.BufferGeometry();
++  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
++  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
++  g.setIndex(idx);
++  g.computeVertexNormals();
++  return g;
++}
+ // Hairline per style: [front, side, back] angles from the crown (pixar look; the toy look drops the fringe lower).
+ const HAIR = {
+   bob: { line: [1.12, 1.98, 2.15], locks: 10 },
+@@ -512,7 +624,7 @@ export function makeChibi(cfg = {}, scale = 1) {
+       pPos.setX(i, x * r); pPos.setZ(i, z * r);
+     }
+     pGeo.computeVertexNormals();
+-    add(spine, pGeo, pepM, 0, 0, 0, 1, 1, 0.855);
++    P.peplums = [add(spine, pGeo, pepM, 0, 0, 0, 1, 1, 0.855)];
+   } else if (outfit === 'dress') {
+     const trimM = plainMat(cfg.trim || darken(shirtC, 0.68), { roughness: 0.55 }), btnM = plainMat('#F7F5EE', { roughness: 0.6 });
+     add(torso, new THREE.TorusGeometry(Math.max(neckR * 1.18, H * 0.19), 0.022, 10, 28), btnM, 0, H * 0.95, 0.01, 1, 1, 0.9).rotation.x = Math.PI / 2 - 0.12;
+@@ -666,6 +778,62 @@ export function makeChibi(cfg = {}, scale = 1) {
+     P.skirtSitBack = 0.58;
+     P.skirtSitZ = cut === 'pencil' ? 0.065 : 0.05;
+     P.skirtBackSquash = (cut === 'pencil' || cut === 'dress') ? (toy ? 0.44 : 0.36) : (toy ? 0.55 : 0.44);
++
++    // Dedicated seated skirt geometry (toggled in applyChibiPose when both hips bend forward past ~50°)
++    P.skirtMat = skMat;
++    P.skirtSit = [];
++    const addSeated = (parent, geo, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => {
++      const m = add(parent, geo, skMat, x, y, z, sx, sy, sz);
++      m.visible = false;
++      P.skirtSit.push(m);
++      return m;
++    };
++    const seatR = Math.max(skTop * 1.08, D.hipX + D.legR * 1.12, D.torso[2][0] * 1.04);
++    const seatProf = [
++      new THREE.Vector2(0, -D.legR * 0.94),
++      new THREE.Vector2(seatR * 0.84, -D.legR * 0.82),
++      new THREE.Vector2(seatR, -D.legR * 0.35),
++      new THREE.Vector2(seatR * 1.01, 0.005),
++      new THREE.Vector2(skTop * 1.04, 0.048),
++      new THREE.Vector2(0, 0.048),
++    ];
++    addSeated(root, new THREE.LatheGeometry(seatProf, 32), 0, D.hipY, 0, 1, 1, 0.86);
++
++    const sleeveLen = D.thigh + D.legR * (cut === 'pencil' || cut === 'dress' ? 0.52 : 0.44);
++    const rSlTop = D.legR * 1.14;
++    const rSlHem = cut === 'pencil' ? D.legR * 1.04 : D.legR * 1.18;
++    const slTopY = D.legR * 0.55;
++    const slBotY = -sleeveLen;
++    for (const L of [P.legL, P.legR]) {
++      const slProf = [
++        new THREE.Vector2(0, slTopY),
++        new THREE.Vector2(rSlTop, slTopY * 0.58),
++        new THREE.Vector2((rSlTop + rSlHem) * 0.5, (slTopY + slBotY) * 0.5),
++        new THREE.Vector2(rSlHem, slBotY),
++        new THREE.Vector2(D.legR * 0.94, slBotY + 0.015),
++      ];
++      const slGeo = new THREE.LatheGeometry(slProf, cut === 'pleated' ? 32 : 22);
++      const sp = slGeo.attributes.position;
++      const flatZ = cut === 'pencil' ? 0.86 : 0.80;
++      for (let i = 0; i < sp.count; i++) {
++        let lx = sp.getX(i), ly = sp.getY(i), lz = sp.getZ(i);
++        if (cut === 'pleated' && lz > 0) {   // no pleats under the thigh: they would sink into the seat
++          const t = Math.min(1, Math.max(0, (slTopY - ly) / (slTopY - slBotY)));
++          const fl = 1 + 0.045 * t * Math.cos(Math.atan2(lx, lz) * 14);
++          lx *= fl; lz *= fl;
++        }
++        sp.setX(i, lx);
++        sp.setZ(i, lz < 0 ? lz * flatZ : lz * 1.06);
++      }
++      slGeo.computeVertexNormals();
++      addSeated(L.hip, slGeo);
++    }
++
++    const bridge = new THREE.Group();
++    bridge.position.set(0, D.hipY, 0);
++    root.add(bridge);
++    P.skirtBridge = bridge;
++    addSeated(bridge, skirtBridgeGeo(D, seatR, sleeveLen, cut));
+   }
+ 
+   /* arms: shoulder -> elbow -> mitten hand with a thumb */
+@@ -854,6 +1022,18 @@ export function makeChibi(cfg = {}, scale = 1) {
+         : [[sx * R * 0.92, R * 0.14, R * 0.08], [sx * R * 0.95, -R * 0.3, R * 0.2], [sx * R * 0.9, -R * 0.68, R * 0.26], [sx * R * 0.78, -R * 0.98, R * 0.26]];
+       add(head, sweep(fPts, (t) => R * (0.2 * (1 - 0.68 * t) + 0.015), 18, 10), hair);
+     }
++    if (!toy && !isWavy) {
++      // Full straight fringe across forehead down to brows (~0.18–0.21 R), clear of eyes & behind glasses rimZ
++      const nLocks = 9;
++      for (let i = 0; i < nLocks; i++) {
++        const cx = ((i - (nLocks - 1) / 2) / ((nLocks - 1) / 2)) * R * 0.62;
++        const halfSpan = R * 0.115;
++        const edgeT = Math.abs(cx) / (R * 0.62);
++        const yBot = R * (0.194 - 0.01 * edgeT * edgeT + (i % 2 === 0 ? 0.008 : 0));
++        const liftOut = R * (i % 2 === 0 ? 0.038 : 0.045);
++        add(head, bangLockGeo(R, D, surf, cx - halfSpan, cx + halfSpan, R * 0.56, yBot, liftOut, R * 0.018), hair);
++      }
++    }
+   }
+   if (style === 'sidepart') {
+     add(head, sweep([[R * 0.42, R * 0.88, R * 0.4], [R * 0.05, R * 0.78, R * 0.86], [-R * 0.45, R * 0.58, R * 0.84], [-R * 0.76, R * 0.36, R * 0.62]], (t) => R * 0.16 * Math.sin(Math.PI * (0.15 + 0.85 * t)), 16, 10), hair);
+@@ -1066,7 +1246,7 @@ export function makeChibi(cfg = {}, scale = 1) {
+   groc.visible = false; P.grocery = groc; P.groceryBand = grocBand;
+   const drop = new THREE.Mesh(sph(0.05, 12, 10), new THREE.MeshBasicMaterial({ color: '#7EC8F0', transparent: true, opacity: 0.85 }));
+   drop.scale.set(0.8, 1.3, 0.8); drop.position.set(R * 1.0, D.hipY + D.headY + R * 0.5, 0.2); drop.visible = false; root.add(drop); P.drop = drop;
+-  mergeRig(root, new Set([sh, drop, P.mouthSmile, P.mouthO, band, grocBand, P.homeLid]));
++  mergeRig(root, new Set([sh, drop, P.mouthSmile, P.mouthO, band, grocBand, P.homeLid, ...(P.skirtSit || []), ...(P.peplums || [])]));
+   standIns(root, P);
+   P.own = owned(root);
+   return { root, P };
+@@ -1469,7 +1649,18 @@ export function applyChibiPose(P, p, dt) {
+   if (P.skirtFront || P.skirtBack) {
+     const sw = P.skirtWalk ?? 0.35;
+     const sitK = Math.max(0, Math.min(1, (Math.min(-p.hipL, -p.hipR) - 0.8) / 0.6));
++    const seatedSkirt = -P.legL.hip.rotation.x > 0.87 && -P.legR.hip.rotation.x > 0.87;
++    if (P.peplums) {
++      for (const pm of P.peplums) pm.visible = !seatedSkirt;
++    }
++    if (P.skirtSit) {
++      for (const m of P.skirtSit) m.visible = seatedSkirt;
++    }
++    if (P.skirtBridge) {
++      P.skirtBridge.rotation.x = (P.legL.hip.rotation.x + P.legR.hip.rotation.x) * 0.5;
++    }
+     if (P.skirtFront) {
++      P.skirtFront.visible = !seatedSkirt;
+       const walkRx = -sw * Math.max(0, -p.hipL, -p.hipR);
+       const sitRx = -(P.skirtSitFront ?? 0.96) - p.lean;
+       to(P.skirtFront.rotation, 'x', walkRx * (1 - sitK) + sitRx * sitK);
+@@ -1478,6 +1669,7 @@ export function applyChibiPose(P, p, dt) {
+       to(P.skirtFront.scale, 'y', 1 - 0.1 * sitK);
+     }
+     if (P.skirtBack) {
++      P.skirtBack.visible = !seatedSkirt;
+       const walkRx = sw * Math.max(0, p.hipL, p.hipR);
+       const sitRx = (P.skirtSitBack ?? 0.58) - p.lean;
+       to(P.skirtBack.rotation, 'x', walkRx * (1 - sitK) + sitRx * sitK);
+diff --git a/src/office/people/secretary.js b/src/office/people/secretary.js
+index dba503b..b2bed39 100644
+--- a/src/office/people/secretary.js
++++ b/src/office/people/secretary.js
+@@ -39,6 +39,7 @@ const strollDelay = (m = minutes()) => (nightHours(m) ? rand(NIGHT_STROLL_MIN, N
+ const atDesk = (s) => !s.offstage && s.phase !== 'walk' && s.spot === SEAT;
+ 
+ let secretary = null, deskMug = null, hooked = false;
++let reading = false, savedTask = null, readingText = '';
+ 
+ function buildDesk() {
+   // Small side desk inside the director's corner office (x ∈ [-8.0, -2.6], z ∈ [-8.0, -3.0]), flush against the
+@@ -113,7 +114,7 @@ function returnToDesk(S, onSeat) {
+ export function deliverCoffee(force = false) {
+   const S = secretary;
+   if (!S || S.offstage || S.job || S.phase === 'walk' || S.after) return false;
+-  if (!force && (replay.on || napOn || busyNow() || drillActive() || !coffeeHours() || !director || director.offstage)) return false;
++  if (!force && (reading || replay.on || napOn || busyNow() || drillActive() || !coffeeHours() || !director || director.offstage)) return false;
+   const { say } = staffKit();
+   const later = (sec, fn) => { S.afterAt = state.sim + (reduceMotion ? Math.min(sec, 0.4) : sec); S.after = fn; };
+   S.job = 'coffee'; S.hush(); S.anim = 'idle';
+@@ -122,7 +123,7 @@ export function deliverCoffee(force = false) {
+     say(S, 'people.staff.secretaryBrew', null, 3200);
+     brewCoffee();
+     later(2.4, () => {
+-      if (!force && (replay.on || !director || director.offstage)) {
++      if (!force && (reading || replay.on || !director || director.offstage)) {
+         S.nextCoffee = state.sim + rand(COFFEE_MIN, COFFEE_MAX);
+         returnToDesk(S);
+         return;
+@@ -149,7 +150,7 @@ export function startStroll(force = false) {
+   const S = secretary;
+   if (!PRO || !STROLL_SPOTS.length) return false;
+   if (!S || S.offstage || S.job || S.phase === 'walk' || S.after) return false;
+-  if (!force && (replay.on || napOn || busyNow() || drillActive())) return false;
++  if (!force && (reading || replay.on || napOn || busyNow() || drillActive())) return false;
+   if (!force && state.sim < (S.strollCooldownUntil || 0)) return false;
+ 
+   const pool = [...STROLL_SPOTS];
+@@ -187,6 +188,51 @@ export function startStroll(force = false) {
+   return true;
+ }
+ 
++export function beginBaziReading(camPos) {
++  const S = secretary;
++  if (!S || S.offstage) return false;
++  if (!reading) {
++    savedTask = {
++      spot: S.spot,
++      hadWalk: S.phase === 'walk' || S.path.length > 0 || !!S.after,
++      job: S.job,
++    };
++  }
++  reading = true;
++  S.path = [];
++  S.onArrive = null;
++  S.after = null;
++  S.phase = 'idle';
++  S.anim = 'idle';
++  if (camPos) S.faceTarget = Math.atan2(camPos.x - S.pos.x, camPos.z - S.pos.y);
++  readingText = tr('people.staff.secretaryBazi');
++  S.say('idle', readingText);
++  return true;
++}
++
++export function endBaziReading() {
++  const S = secretary;
++  const was = savedTask;
++  savedTask = null;
++  reading = false;
++  if (!S) return;
++  if (readingText && S.lastSay?.text === readingText) S.hush();
++  readingText = '';
++  if (S.offstage) return;
++  if (was && !was.hadWalk && !was.job && was.spot === SEAT) {
++    S.spot = SEAT;
++    S.pose = 'sit';
++    S.faceTarget = SEAT.face;
++    S.anim = 'type';
++    S.nextIdle = state.sim + rand(3, 6);
++  } else {
++    S.carry = null;
++    S.nextCoffee = Math.max(S.nextCoffee || 0, state.sim + 30);
++    S.nextStroll = state.sim + strollDelay();
++    returnToDesk(S);
++  }
++}
++
+ export function updateSecretary() {
+   const S = secretary;
+   if (!S) return;
+@@ -201,7 +247,7 @@ export function updateSecretary() {
+     }
+   }
+   if (!S.offstage) {
+-    const show = S.phase === 'walk' || state.hovered === S;
++    const show = reading || S.phase === 'walk' || state.hovered === S;
+     if (S.tagObj.visible !== show) S.tagObj.visible = show;
+   }
+   if (deskMug?.visible && (state.sim > (deskMug.userData.until || 0) || deskMug.userData.day !== today())) {
+@@ -261,10 +307,12 @@ export function setup() {
+     }
+     step() {
+       if (replay.on) {
++        reading = false; savedTask = null; readingText = '';
+         if (!this.offstage) { seatNow(this); showSecretary(this, false); }
+         return;
+       }
+       if (this.offstage) enterOffice(this);
++      if (reading) return;
+       if (this.job || this.phase === 'walk' || this.after) return;
+       greetNearby(this);
+       if (state.sim >= this.nextCoffee) {
+diff --git a/src/office/people/skills.js b/src/office/people/skills.js
+index 12ed055..ce73251 100644
+--- a/src/office/people/skills.js
++++ b/src/office/people/skills.js
+@@ -1,6 +1,6 @@
+-// Character skill registry (data + lookup only; individual skill behaviors are developed separately).
++// Character skill registry (data + lookup for skill behaviors).
+ export const SKILLS = [
+-  { id: 'bazi', name: 'Coi bát tự', icon: 'sparkle', status: 'planned' },
++  { id: 'bazi', name: 'Coi bát tự', icon: 'sparkle', status: 'ready' },
+ ];
+ 
+ export const skillById = (id) => SKILLS.find((s) => s.id === id) || null;
+diff --git a/src/office/ui/bazi-view.js b/src/office/ui/bazi-view.js
+new file mode 100644
+index 0000000..fad92b5
+--- /dev/null
++++ b/src/office/ui/bazi-view.js
+@@ -0,0 +1,599 @@
++// Controller for the Secretary's BaZi ("Coi bát tự") quick reading modal, camera fly-to, and local persistence.
++import * as THREE from 'three';
++import { state } from '../core/state.js';
++import { $, small } from '../core/env.js';
++import { camera, controls } from '../scene/renderer.js';
++import { focusTarget } from '../core/loop.js';
++import { setView } from './camera-bar.js';
++import { exitFp, fp } from '../interact/first-person.js';
++import { drS } from './session-drawer.js';
++import { queueUi } from './activity.js';
++import { closePlace, plcState } from '../interact/place-cards.js';
++import { beginBaziReading, endBaziReading, secretary } from '../people/secretary.js';
++import { computeBazi, findCurrentDaiVan } from '../../shared/bazi/pillars.js';
++import { MAX_YEAR, MIN_YEAR } from '../../shared/bazi/calendar.js';
++import { CUSTOM_PLACE_ID, PLACES } from '../../shared/bazi/places.js';
++import { quickReading } from '../../shared/bazi/reading.js';
++
++const STORAGE_KEY = 'office-bazi-last';
++const PILLAR_ORDER = [
++  ['hour', 'GIỜ'],
++  ['day', 'NGÀY'],
++  ['month', 'THÁNG'],
++  ['year', 'NĂM'],
++];
++const ELEMENT_LIST = ['Mộc', 'Hỏa', 'Thổ', 'Kim', 'Thủy'];
++
++const esc = (s) =>
++  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
++const pad2 = (n) => String(n).padStart(2, '0');
++
++let modal, card, form, rightPane, errEl;
++let gender = 'male';
++let calendar = 'solar';
++let savedCam = null;
++let lastFocus = null;
++const _camFwd = new THREE.Vector3();
++const _camRight = new THREE.Vector3();
++const _camUp = new THREE.Vector3();
++const _horizFwd = new THREE.Vector3();
++
++function nowVietnamParts() {
++  const vn = new Date(Date.now() + 7 * 3600000);
++  return {
++    year: Math.min(MAX_YEAR, Math.max(MIN_YEAR, vn.getUTCFullYear())),
++    month: vn.getUTCMonth() + 1,
++    day: vn.getUTCDate(),
++    hour: vn.getUTCHours(),
++    minute: vn.getUTCMinutes(),
++  };
++}
++
++function loadSavedInput() {
++  try {
++    const raw = localStorage.getItem(STORAGE_KEY);
++    if (!raw) return null;
++    const p = JSON.parse(raw);
++    return p && typeof p === 'object' ? p : null;
++  } catch {
++    return null;
++  }
++}
++
++function saveLastInput(payload) {
++  try {
++    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
++  } catch {
++    /* storage blocked */
++  }
++}
++
++function baguaSvgMarkup() {
++  // Purely geometric decorative Bagua octagon + yin-yang ring behind the initial current-moment cards
++  let lines = '';
++  for (let i = 0; i < 8; i++) {
++    const angle = i * 45;
++    const bits = [(i >> 2) & 1, (i >> 1) & 1, i & 1];
++    lines += `<g transform="rotate(${angle} 120 120)">`;
++    bits.forEach((b, k) => {
++      const y = 26 + k * 7;
++      if (b === 1) {
++        lines += `<line x1="106" y1="${y}" x2="134" y2="${y}" stroke="rgba(217,178,95,0.45)" stroke-width="2.4" stroke-linecap="round"/>`;
++      } else {
++        lines += `<line x1="106" y1="${y}" x2="117" y2="${y}" stroke="rgba(217,178,95,0.45)" stroke-width="2.4" stroke-linecap="round"/>`;
++        lines += `<line x1="123" y1="${y}" x2="134" y2="${y}" stroke="rgba(217,178,95,0.45)" stroke-width="2.4" stroke-linecap="round"/>`;
++      }
++    });
++    lines += '</g>';
++  }
++  return `
++    <svg class="bazi-bagua-svg" viewBox="0 0 240 240" aria-hidden="true">
++      <circle cx="120" cy="120" r="110" fill="none" stroke="rgba(217,178,95,0.22)" stroke-width="1.2" stroke-dasharray="3 5"/>
++      <circle cx="120" cy="120" r="88" fill="none" stroke="rgba(217,178,95,0.28)" stroke-width="1.4"/>
++      <circle cx="120" cy="120" r="62" fill="none" stroke="rgba(217,178,95,0.2)" stroke-width="1"/>
++      ${lines}
++      <circle cx="120" cy="120" r="34" fill="rgba(16,22,42,0.75)" stroke="rgba(217,178,95,0.42)" stroke-width="1.4"/>
++      <path d="M120,86 A34,34 0 0,1 120,154 A17,17 0 0,1 120,120 A17,17 0 0,0 120,86 Z" fill="rgba(217,178,95,0.22)"/>
++      <circle cx="120" cy="103" r="4.2" fill="rgba(217,178,95,0.45)"/>
++      <circle cx="120" cy="137" r="4.2" fill="rgba(10,14,27,0.85)" stroke="rgba(217,178,95,0.45)" stroke-width="1"/>
++    </svg>
++  `;
++}
++
++function renderPillarCard(posLabel, p, detailed) {
++  if (!p) {
++    return `
++      <div class="bazi-pillar">
++        <span class="bazi-pillar-pos">${esc(posLabel)}</span>
++        <span class="bazi-god"></span>
++        <span class="bazi-unknown-q">?</span>
++        <span class="bazi-unknown-note">Không rõ giờ sinh</span>
++      </div>
++    `;
++  }
++  const godHtml = detailed
++    ? p.thapThan === 'Nhật chủ'
++      ? '<span class="bazi-god bazi-god--dm">Nhật chủ</span>'
++      : `<span class="bazi-god">${esc(p.thapThan)}</span>`
++    : '';
++  const hiddenHtml = detailed
++    ? `<div class="bazi-hidden">${p.hiddenStems
++        .map(
++          (hs) =>
++            `<div class="bazi-hidden-row"><span data-el="${esc(hs.element)}">${esc(hs.stem)}</span><span>${esc(hs.thapThan)}</span></div>`,
++        )
++        .join('')}</div>`
++    : '';
++  return `
++    <div class="bazi-pillar">
++      <span class="bazi-pillar-pos">${esc(posLabel)}</span>
++      ${godHtml}
++      <span class="bazi-glyph" data-el="${esc(p.stemElement)}">${esc(p.stem)}</span>
++      <span class="bazi-glyph bazi-glyph--branch" data-el="${esc(p.branchElement)}">${esc(p.branch)}</span>
++      <span class="bazi-napam">${esc(p.napAm)}</span>
++      ${hiddenHtml}
++    </div>
++  `;
++}
++
++function renderCurrentMoment() {
++  const vn = nowVietnamParts();
++  const res = computeBazi({
++    calendar: 'solar',
++    day: vn.day,
++    month: vn.month,
++    year: vn.year,
++    hour: vn.hour,
++    minute: vn.minute,
++    timeKnown: true,
++    gender: 'male',
++    place: 'Hà Nội',
++  });
++  const cards = PILLAR_ORDER.map(([key, label]) => renderPillarCard(label, res.pillars[key], false)).join('');
++  rightPane.innerHTML = `
++    <div class="bazi-bagua-wrap">
++      ${baguaSvgMarkup()}
++      <p class="bazi-caption">
++        Tứ trụ của thời điểm hiện tại
++        <span class="bazi-subcaption">Giờ Việt Nam: ${esc(pad2(vn.day))}/${esc(pad2(vn.month))}/${esc(vn.year)} · ${esc(pad2(vn.hour))}:${esc(pad2(vn.minute))}</span>
++      </p>
++      <div class="bazi-pillars">${cards}</div>
++    </div>
++  `;
++}
++
++function renderResult(res) {
++  const s = res.solarDate;
++  const l = res.lunarDate;
++  const clockStr = res.clockTime ? `${pad2(res.clockTime.hour)}:${pad2(res.clockTime.minute)}` : 'Không rõ giờ';
++  const lst = res.localSolarTime;
++  const lstStr = res.timeKnown ? `${pad2(lst.hour)}:${pad2(lst.minute)}` : '12:00 (quy ước không rõ giờ)';
++
++  const cards = PILLAR_ORDER.map(([key, label]) => renderPillarCard(label, res.pillars[key], true)).join('');
++
++  const bars = ELEMENT_LIST.map((el) => {
++    const pct = res.elements[el] ?? 0;
++    return `
++      <div class="bazi-bar-row">
++        <span data-el="${esc(el)}">${esc(el)}</span>
++        <span class="bazi-bar-track"><i class="bazi-bar-fill" data-el="${esc(el)}" style="width:${esc(Math.min(100, pct))}%"></i></span>
++        <span class="bazi-bar-pct">${esc(pct)}%</span>
++      </div>
++    `;
++  }).join('');
++
++  const missingText = res.missingElements.length ? `Khuyết: ${res.missingElements.join(', ')}` : 'Đủ ngũ hành';
++
++  const curDv = findCurrentDaiVan(res);
++  const dvCards = res.daiVan.pillars
++    .map((dv) => {
++      const cur = curDv === dv;
++      const ageLabel = dv.startMonths ? `${dv.startAge}t${dv.startMonths}` : `${dv.startAge} tuổi`;
++      const startLabel = `${pad2(dv.startDate.month)}/${dv.startDate.year}`;
++      const rangeTitle = `${pad2(dv.startDate.day)}/${startLabel} – ${pad2(dv.endDate.day)}/${pad2(dv.endDate.month)}/${dv.endDate.year}`;
++      return `
++        <div class="bazi-dv-card${cur ? ' is-current' : ''}" title="${esc(rangeTitle)}">
++          <span class="bazi-dv-age">${esc(ageLabel)}</span>
++          <span class="bazi-dv-year">${esc(startLabel)}</span>
++          <span class="bazi-dv-name"><span data-el="${esc(dv.stemElement)}">${esc(dv.stem)}</span> <span data-el="${esc(dv.branchElement)}">${esc(dv.branch)}</span></span>
++        </div>
++      `;
++    })
++    .join('');
++
++  const nearTermHtml = res.nearTerm
++    ? '<p class="bazi-warn">Lưu ý: Thời điểm sinh nằm trong vòng 30 phút quanh tiết khí giao tháng; trụ tháng (hoặc năm) có thể xê dịch theo phép tính thiên văn.</p>'
++    : '';
++
++  rightPane.innerHTML = `
++    <div class="bazi-meta">
++      <span>Dương lịch: ${esc(pad2(s.day))}/${esc(pad2(s.month))}/${esc(s.year)} · ${esc(clockStr)}</span>
++      <span>Âm lịch: ${esc(pad2(l.day))}/${esc(pad2(l.month))}/${esc(l.year)}${l.leap ? ' (nhuận)' : ''}</span>
++      <span>Giờ địa phương (trung bình): ${esc(lstStr)} · ${esc(res.place.name)}</span>
++    </div>
++    ${nearTermHtml}
++    <div class="bazi-pillars">${cards}</div>
++    <div class="bazi-section-row">
++      <div class="bazi-bars">${bars}</div>
++      <div class="bazi-badges">
++        <span class="bazi-strength-badge">${esc(res.strength.label)} (${esc(res.strength.supportPct)}%)</span>
++        <span class="bazi-missing-badge">${esc(missingText)}</span>
++      </div>
++    </div>
++    <div>
++      <h3 class="bazi-subhead">Đại vận (${esc(res.daiVan.direction)} · khởi ${esc(res.daiVan.startAgeYears)} tuổi ${esc(res.daiVan.startAgeMonths)} tháng)</h3>
++      <div class="bazi-daivan">${dvCards}</div>
++    </div>
++    <div class="bazi-reading" id="bazi-reading"></div>
++  `;
++
++  const readBox = $('bazi-reading');
++  const paragraphs = quickReading(res).split(/\n\n+/);
++  for (const para of paragraphs) {
++    const p = document.createElement('p');
++    p.textContent = para;
++    readBox.append(p);
++  }
++  rightPane.scrollTop = 0;
++  if (window.innerWidth < 1100 && card) {
++    const targetEl = rightPane.querySelector('.bazi-pillars') || rightPane;
++    if (card.scrollHeight > card.clientHeight) {
++      const cRect = card.getBoundingClientRect();
++      const eRect = targetEl.getBoundingClientRect();
++      const headH = card.querySelector('.bazi-head')?.getBoundingClientRect().height || 0;
++      const delta = eRect.top - cRect.top - headH - 10;
++      if (delta > 0) card.scrollTop += delta;
++    }
++  }
++}
++
++function setGender(next) {
++  gender = next === 'female' ? 'female' : 'male';
++  for (const b of form.querySelectorAll('[data-bazi-gender]')) {
++    b.setAttribute('aria-pressed', String(b.dataset.baziGender === gender));
++  }
++}
++
++function setCalendar(next) {
++  calendar = next === 'lunar' ? 'lunar' : 'solar';
++  for (const b of form.querySelectorAll('[data-bazi-cal]')) {
++    b.setAttribute('aria-pressed', String(b.dataset.baziCal === calendar));
++  }
++  const leapWrap = $('bazi-leap-wrap');
++  leapWrap.hidden = calendar !== 'lunar';
++  if (calendar !== 'lunar') $('bazi-leap').checked = false;
++}
++
++function syncPlaceExtras() {
++  const isCustom = $('bazi-place').value === CUSTOM_PLACE_ID;
++  $('bazi-custom-place').hidden = !isCustom;
++}
++
++function syncTimeKnown() {
++  const unknown = $('bazi-time-unknown').checked;
++  $('bazi-hour').disabled = unknown;
++  $('bazi-minute').disabled = unknown;
++}
++
++function applyPrefill() {
++  const saved = loadSavedInput();
++  const v = saved || {
++    calendar: 'solar',
++    gender: 'male',
++    day: '',
++    month: '',
++    year: '',
++    hour: '',
++    minute: '',
++    timeKnown: true,
++    leap: false,
++    placeId: 'ha-noi',
++    longitude: 105.0,
++    utcOffset: 7,
++  };
++  setGender(v.gender);
++  setCalendar(v.calendar);
++  $('bazi-leap').checked = Boolean(v.leap && calendar === 'lunar');
++  $('bazi-day').value = v.day ?? '';
++  $('bazi-month').value = v.month ?? '';
++  $('bazi-year').value = v.year ?? '';
++  $('bazi-hour').value = v.hour ?? '';
++  $('bazi-minute').value = v.minute ?? '';
++  $('bazi-time-unknown').checked = v.timeKnown === false;
++  syncTimeKnown();
++  const placeSel = $('bazi-place');
++  if ([...placeSel.options].some((o) => o.value === v.placeId)) placeSel.value = v.placeId;
++  else placeSel.value = 'ha-noi';
++  $('bazi-lon').value = v.longitude ?? 105.0;
++  $('bazi-utc').value = v.utcOffset ?? 7;
++  syncPlaceExtras();
++}
++
++function showError(msg) {
++  errEl.textContent = msg;
++  errEl.hidden = !msg;
++}
++
++function readAndValidate() {
++  const dayRaw = $('bazi-day').value.trim();
++  const monthRaw = $('bazi-month').value.trim();
++  const yearRaw = $('bazi-year').value.trim();
++  if (!dayRaw || !monthRaw || !yearRaw) throw new RangeError('Vui lòng nhập đầy đủ ngày, tháng, năm sinh.');
++
++  const day = Number(dayRaw);
++  const month = Number(monthRaw);
++  const year = Number(yearRaw);
++  const leap = calendar === 'lunar' && $('bazi-leap').checked;
++  const timeKnown = !$('bazi-time-unknown').checked;
++
++  let hour = 12;
++  let minute = 0;
++  if (timeKnown) {
++    const hRaw = $('bazi-hour').value.trim();
++    const mRaw = $('bazi-minute').value.trim();
++    if (!hRaw) throw new RangeError('Vui lòng nhập giờ sinh hoặc chọn "Không rõ giờ".');
++    hour = Number(hRaw);
++    minute = mRaw === '' ? 0 : Number(mRaw);
++  }
++
++  const placeId = $('bazi-place').value;
++  let place = placeId;
++  let longitude;
++  let utcOffset;
++  if (placeId === CUSTOM_PLACE_ID) {
++    const lonRaw = $('bazi-lon').value.trim();
++    const utcRaw = $('bazi-utc').value.trim();
++    if (!lonRaw || !utcRaw) throw new RangeError('Vui lòng nhập đầy đủ kinh độ và múi giờ UTC.');
++    longitude = Number(lonRaw);
++    utcOffset = Number(utcRaw);
++    place = { id: CUSTOM_PLACE_ID, name: `Ngoài VN (${longitude}°, UTC${utcOffset >= 0 ? `+${utcOffset}` : utcOffset})`, longitude, utcOffset };
++  }
++
++  const res = computeBazi({ calendar, day, month, year, leap, hour, minute, timeKnown, gender, place });
++  return {
++    res,
++    saved: {
++      calendar,
++      gender,
++      day,
++      month,
++      year,
++      leap,
++      hour: timeKnown ? hour : '',
++      minute: timeKnown ? minute : '',
++      timeKnown,
++      placeId,
++      longitude: longitude ?? res.place.longitude,
++      utcOffset: utcOffset ?? res.place.utcOffset,
++    },
++  };
++}
++
++function focusCameraOnSecretary() {
++  if (!secretary || !focusTarget || !camera || !controls) return;
++  setView(null);
++
++  const stageEl = $('stage');
++  const stageRect = stageEl?.getBoundingClientRect();
++  const cardRect = card?.getBoundingClientRect();
++  if (!stageRect || !cardRect || stageRect.width < 1 || stageRect.height < 1) {
++    state.zoomGoal = controls.maxZoom;
++    focusTarget.set(secretary.pos.x, 0.72, secretary.pos.y);
++    return;
++  }
++
++  const isNarrow = window.innerWidth < 1100;
++  const isPhone = window.innerWidth <= 720;
++  const visLeft = stageRect.left;
++  const visRight = isNarrow ? stageRect.right : Math.min(stageRect.right, cardRect.left);
++  const chipsEl = isPhone ? document.querySelector('.chips') : null;
++  const chipsRect = chipsEl && getComputedStyle(chipsEl).display !== 'none' ? chipsEl.getBoundingClientRect() : null;
++  const chipsBottom = chipsRect && chipsRect.height > 0 ? chipsRect.bottom : stageRect.top + 38;
++  const visTop = isPhone ? Math.max(stageRect.top, chipsBottom) + 4 : stageRect.top + 4;
++  const visBottom = isNarrow ? Math.min(stageRect.bottom, cardRect.top) : stageRect.bottom;
++  const availW = Math.max(0, visRight - visLeft);
++  const availH = Math.max(0, visBottom - visTop);
++
++  camera.updateMatrixWorld();
++  _camFwd.subVectors(controls.target, camera.position).normalize();
++  _camRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
++  _camUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
++  _horizFwd.set(_camFwd.x, 0, _camFwd.z).normalize();
++
++  // Compute exact orthographic frustum from live stageRect so resize events stay accurate before ResizeObserver
++  const aspect = stageRect.width / stageRect.height;
++  const s = Math.max(8.8, 12 / aspect);
++  const frustumW = 2 * s * aspect;
++  const frustumH = 2 * s;
++  const cosPitch = Math.max(0.35, Math.abs(_camUp.y));
++
++  const charWorldH = isPhone ? 1.85 : 1.5;
++  const projCharH = charWorldH * cosPitch;
++  const fallbackAvailH = availH > 40 ? availH : stageRect.height * 0.45;
++  const desiredPx = isPhone
++    ? Math.max(74, availH - 60 - 8)
++    : Math.min(window.innerHeight * 0.28, Math.max(40, fallbackAvailH * 0.46));
++  const zoomForPx = (desiredPx / stageRect.height) * (frustumH / projCharH);
++
++  // On phone/narrow screens, never zoom OUT smaller than before click; reserve ~60px for name tag
++  let goalZoom;
++  if (isPhone && availH > 40) {
++    goalZoom = Math.min(controls.maxZoom, Math.max(camera.zoom, controls.minZoom, zoomForPx));
++  } else if (isNarrow && availH > 40) {
++    const bubblePadPx = 74;
++    const maxPxPerMeter = Math.max(16, (availH - bubblePadPx - 14) / 2.15);
++    const maxFitZoom = (maxPxPerMeter * frustumH) / (stageRect.height * cosPitch);
++    goalZoom = Math.min(controls.maxZoom, Math.max(camera.zoom, Math.min(maxFitZoom, Math.max(camera.zoom * 1.4, zoomForPx))));
++    goalZoom = Math.max(controls.minZoom, goalZoom);
++  } else {
++    goalZoom = Math.min(controls.maxZoom, Math.max(camera.zoom * 1.6, zoomForPx));
++  }
++  state.zoomGoal = goalZoom;
++
++  const anchorY = isPhone ? 0.92 : 0.72;
++  const pxPerMeter = (stageRect.height * goalZoom * cosPitch) / frustumH;
++  const footPx = (isPhone ? 0.92 : 0.76) * pxPerMeter;
++  const headCrownPx = (isPhone ? 1.0 : 0.8) * pxPerMeter;
++  const topNeedPx = isPhone ? headCrownPx + 60 : 1.42 * pxPerMeter + 66;
++
++  let targetX = stageRect.left + stageRect.width * 0.5;
++  let targetY = stageRect.top + stageRect.height * 0.55;
++  if (!isNarrow && availW >= 110) {
++    targetX = visLeft + availW * 0.5;
++    targetY = visTop + Math.max(topNeedPx + 12, Math.min(availH - footPx - 16, availH * 0.56));
++  } else if (availH >= 60) {
++    targetX = visLeft + Math.max(availW, stageRect.width) * 0.5;
++    const minY = visTop + (isPhone || availH >= footPx + topNeedPx + 18 ? topNeedPx : headCrownPx + 10);
++    const maxY = visBottom - footPx - 8;
++    targetY = minY <= maxY ? (minY + maxY) * 0.5 : Math.max(visTop + headCrownPx, maxY);
++  } else {
++    targetX = stageRect.left + stageRect.width * (small.matches ? 0.5 : 0.18);
++    targetY = Math.max(stageRect.top + 80, stageRect.bottom - 52);
++  }
++
++  const ndcX = Math.max(-0.9, Math.min(0.9, ((targetX - stageRect.left) / stageRect.width) * 2 - 1));
++  const ndcY = Math.max(-0.9, Math.min(0.9, -(((targetY - stageRect.top) / stageRect.height) * 2 - 1)));
++
++  const halfW = frustumW / (2 * goalZoom);
++  const halfH = frustumH / (2 * goalZoom);
++  const dx = -ndcX * halfW;
++  const dy = -ndcY * (halfH / Math.max(0.35, Math.abs(_camFwd.y)));
++
++  focusTarget.set(secretary.pos.x, anchorY, secretary.pos.y).addScaledVector(_camRight, dx).addScaledVector(_horizFwd, dy);
++}
++
++function getFocusableElements() {
++  return [...card.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter(
++    (n) => !n.disabled && n.offsetParent !== null && !n.closest('[hidden]'),
++  );
++}
++
++export function openBazi() {
++  if (!modal || !modal.hidden) return;
++  if (fp.on) exitFp();
++  if (plcState.id) closePlace();
++  if (state.selectedId) {
++    drS.hidden = true;
++    state.selectedId = null;
++    state.subView = null;
++    queueUi();
++  }
++
++  lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
++  if (focusTarget && camera) savedCam = { target: focusTarget.clone(), zoom: state.zoomGoal ?? camera.zoom };
++
++  showError('');
++  applyPrefill();
++  renderCurrentMoment();
++  modal.hidden = false;
++
++  beginBaziReading(camera?.position);
++  secretary?.bubbleEl?.classList.add('bazi-hide-phone');
++  focusCameraOnSecretary();
++
++  requestAnimationFrame(() => {
++    if (!modal.hidden) focusCameraOnSecretary();
++    const closeBtn = $('bazi-close');
++    closeBtn?.focus({ preventScroll: true });
++  });
++}
++
++export function closeBazi() {
++  if (!modal || modal.hidden) return;
++  modal.hidden = true;
++  endBaziReading();
++  secretary?.bubbleEl?.classList.remove('bazi-hide-phone');
++  if (savedCam && focusTarget) {
++    focusTarget.copy(savedCam.target);
++    state.zoomGoal = savedCam.zoom;
++    state.lastUserCam = performance.now();
++  }
++  savedCam = null;
++  if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
++  lastFocus = null;
++}
++
++export function setup() {
++  modal = $('bazi-modal');
++  card = $('bazi-card');
++  form = $('bazi-form');
++  rightPane = $('bazi-right');
++  errEl = $('bazi-error');
++  if (!modal || !card || !form || !rightPane || !errEl) return;
++
++  const placeSel = $('bazi-place');
++  placeSel.replaceChildren(
++    ...PLACES.map((p) => {
++      const opt = document.createElement('option');
++      opt.value = p.id;
++      opt.textContent = p.custom ? p.name : `${p.name} (${p.longitude.toFixed(1)}°E)`;
++      return opt;
++    }),
++  );
++
++  applyPrefill();
++  renderCurrentMoment();
++
++  form.addEventListener('click', (e) => {
++    const g = e.target.closest('[data-bazi-gender]');
++    if (g) { setGender(g.dataset.baziGender); return; }
++    const c = e.target.closest('[data-bazi-cal]');
++    if (c) setCalendar(c.dataset.baziCal);
++  });
++
++  $('bazi-time-unknown').addEventListener('change', syncTimeKnown);
++  placeSel.addEventListener('change', syncPlaceExtras);
++
++  form.addEventListener('submit', (e) => {
++    e.preventDefault();
++    try {
++      const { res, saved } = readAndValidate();
++      showError('');
++      saveLastInput(saved);
++      renderResult(res);
++    } catch (err) {
++      showError(err instanceof Error ? err.message : 'Thông tin ngày giờ chưa hợp lệ.');
++      renderCurrentMoment();
++    }
++  });
++
++  const syncOnLayout = () => {
++    if (modal.hidden) return;
++    focusCameraOnSecretary();
++    requestAnimationFrame(() => {
++      if (!modal.hidden) focusCameraOnSecretary();
++    });
++  };
++  addEventListener('resize', syncOnLayout);
++  const stageEl = $('stage');
++  if (stageEl && typeof ResizeObserver === 'function') {
++    new ResizeObserver(syncOnLayout).observe(stageEl);
++  }
++
++  modal.addEventListener('click', (e) => {
++    if (e.target === modal || e.target.closest('[data-close]')) closeBazi();
++  });
++
++  card.addEventListener('keydown', (e) => {
++    if (e.key !== 'Tab') return;
++    const focusables = getFocusableElements();
++    if (!focusables.length) return;
++    const first = focusables[0];
++    const last = focusables[focusables.length - 1];
++    if (e.shiftKey && document.activeElement === first) {
++      e.preventDefault();
++      last.focus();
++    } else if (!e.shiftKey && document.activeElement === last) {
++      e.preventDefault();
++      first.focus();
++    }
++  });
++
++  addEventListener('keydown', (e) => {
++    if (e.key === 'Escape' && !modal.hidden) {
++      e.preventDefault();
++      e.stopPropagation();
++      closeBazi();
++    }
++  }, true);
++}
+diff --git a/src/office/ui/whiteboard.js b/src/office/ui/whiteboard.js
+index aa4aead..910d054 100644
+--- a/src/office/ui/whiteboard.js
++++ b/src/office/ui/whiteboard.js
+@@ -9,9 +9,11 @@ import { STICKY_COLORS, STICKY_SLOTS, board, boardFace } from '../world/furnitur
+ import { ADJ, DESK_SPOTS, NODES, STATIONS, route, standBy, wayTo } from '../people/navigation.js';
+ import { colorOf, dn, leaving, sessions, subs } from '../people/workers.js';
+ import { director } from '../people/director.js';
++import { secretary } from '../people/secretary.js';
+ import { applyWeather, wx } from '../life/weather.js';
+ import { toast } from './activity.js';
+ import { openSession, toggleSession } from './session-drawer.js';
++import { openBazi } from './bazi-view.js';
+ import { openMac } from './mac-drawer.js';
+ import { PROPS, activateProp, buildProps, floorLamps, pickPerson, pickProp, propMeshes, setHoverProp } from '../interact/props.js';
+ import * as errands from '../people/errands.js';
+@@ -263,6 +265,7 @@ export function setup() {
+     if (per.devBox) { openMac(); return; }
+     const w = per.worker;
+     if (w && w === director) { openPlace('director'); return; }
++    if (w && w === secretary) { openBazi(); return; }
+     if (w?.sub) { if (w.parent) openSession(w.parent.id, { tab: 'subs', agent: w.id }); return; }
+     if (w && w.anim === 'sleep' && w.phase !== 'walk') w.poke();
+     else if (w && state.selectedId !== w.id) errands.lookUp(w);
+diff --git a/src/shared/bazi/calendar.js b/src/shared/bazi/calendar.js
+new file mode 100644
+index 0000000..1b922a1
+--- /dev/null
++++ b/src/shared/bazi/calendar.js
+@@ -0,0 +1,260 @@
++// Astronomy and Vietnamese lunar/solar calendar conversions (1900–2100).
++// Low-precision solar longitude formula (Meeus Ch. 25) and Ho Ngoc Duc's new-moon algorithm (UTC+7).
++
++export const MIN_YEAR = 1900;
++export const MAX_YEAR = 2100;
++
++const DAY_MS = 86400000;
++const J1970 = 2440587.5;
++const J2000 = 2451545.0;
++const RAD = Math.PI / 180;
++
++// The 12 "tiet" (jie) solar terms starting the 12 BaZi solar months, from Lap Xuan (Dan) to Tieu Han (Suu).
++export const JIE_TERMS = [
++  { name: 'Lập Xuân', deg: 315, branchIndex: 2 },
++  { name: 'Kinh Trập', deg: 345, branchIndex: 3 },
++  { name: 'Thanh Minh', deg: 15, branchIndex: 4 },
++  { name: 'Lập Hạ', deg: 45, branchIndex: 5 },
++  { name: 'Mang Chủng', deg: 75, branchIndex: 6 },
++  { name: 'Tiểu Thử', deg: 105, branchIndex: 7 },
++  { name: 'Lập Thu', deg: 135, branchIndex: 8 },
++  { name: 'Bạch Lộ', deg: 165, branchIndex: 9 },
++  { name: 'Hàn Lộ', deg: 195, branchIndex: 10 },
++  { name: 'Lập Đông', deg: 225, branchIndex: 11 },
++  { name: 'Đại Tuyết', deg: 255, branchIndex: 0 },
++  { name: 'Tiểu Hàn', deg: 285, branchIndex: 1 },
++];
++
++/** Integer Julian Day Number at noon UT for Gregorian (y, m, d). */
++export function jdn(y, m, d) {
++  const a = Math.floor((14 - m) / 12);
++  const yy = y + 4800 - a;
++  const mm = m + 12 * a - 3;
++  return (
++    d +
++    Math.floor((153 * mm + 2) / 5) +
++    365 * yy +
++    Math.floor(yy / 4) -
++    Math.floor(yy / 100) +
++    Math.floor(yy / 400) -
++    32045
++  );
++}
++
++/** Inverse of `jdn` returning Gregorian `{ year, month, day }`. */
++export function jdnToDate(jd) {
++  let b;
++  let c;
++  if (jd > 2299160) {
++    const a = jd + 32044;
++    b = Math.floor((4 * a + 3) / 146097);
++    c = a - Math.floor((146097 * b) / 4);
++  } else {
++    b = 0;
++    c = jd + 32082;
++  }
++  const d = Math.floor((4 * c + 3) / 1461);
++  const e = c - Math.floor((1461 * d) / 4);
++  const m = Math.floor((5 * e + 2) / 153);
++  const day = e - Math.floor((153 * m + 2) / 5) + 1;
++  const month = m + 3 - 12 * Math.floor(m / 10);
++  const year = 100 * b + d - 4800 + Math.floor(m / 10);
++  return { year, month, day };
++}
++
++/** Validate a Gregorian calendar date within MIN_YEAR..MAX_YEAR. */
++export function assertValidSolarDate(day, month, year) {
++  if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
++    throw new RangeError(`Năm dương lịch phải nằm trong khoảng ${MIN_YEAR}–${MAX_YEAR}.`);
++  }
++  if (!Number.isInteger(month) || month < 1 || month > 12) {
++    throw new RangeError('Tháng dương lịch phải từ 1 đến 12.');
++  }
++  if (!Number.isInteger(day) || day < 1 || day > 31) {
++    throw new RangeError('Ngày dương lịch phải từ 1 đến 31.');
++  }
++  const probe = new Date(Date.UTC(year, month - 1, day));
++  if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
++    throw new RangeError(`Ngày dương lịch ${day}/${month}/${year} không tồn tại.`);
++  }
++}
++
++/** Convert a UTC ms timestamp to fractional Julian Date. */
++export function utcMsToJd(utcMs) {
++  return utcMs / DAY_MS + J1970;
++}
++
++/** Apparent ecliptic longitude of the sun in degrees [0, 360) at fractional Julian Date `jd` (Meeus low-precision). */
++export function sunLongitudeDeg(jd) {
++  const T = (jd - J2000) / 36525;
++  const T2 = T * T;
++  const L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T2;
++  const M = 357.52911 + 35999.05029 * T - 0.0001537 * T2;
++  const C =
++    (1.914602 - 0.004817 * T - 0.000014 * T2) * Math.sin(M * RAD) +
++    (0.019993 - 0.000101 * T) * Math.sin(2 * M * RAD) +
++    0.000289 * Math.sin(3 * M * RAD);
++  const omega = 125.04 - 1934.136 * T;
++  const theta = L0 + C - 0.00569 - 0.00478 * Math.sin(omega * RAD);
++  return ((theta % 360) + 360) % 360;
++}
++
++function wrapSigned180(deg) {
++  const d = ((deg % 360) + 360) % 360;
++  return d > 180 ? d - 360 : d;
++}
++
++/**
++ * UTC instant (ms timestamp) when the sun reaches `longitudeDeg` in Gregorian `year`,
++ * solved by root-finding to well within 1 minute of the formula's own root (approx. +-15 min real-world accuracy).
++ */
++export function solarTermTime(year, longitudeDeg) {
++  const target = ((longitudeDeg % 360) + 360) % 360;
++  const jan1Ms = Date.UTC(year, 0, 1, 0, 0, 0);
++  const deltaDeg = (target - sunLongitudeDeg(utcMsToJd(jan1Ms)) + 360) % 360;
++  let t = jan1Ms + (deltaDeg / 360) * 365.2422 * DAY_MS;
++  for (let i = 0; i < 10; i++) {
++    const err = wrapSigned180(sunLongitudeDeg(utcMsToJd(t)) - target);
++    if (Math.abs(err) < 1e-5) break;
++    t -= (err / 0.98564736) * DAY_MS;
++  }
++  return Math.round(t);
++}
++
++// Meeus Ch. 49 new moon Julian Date (k = 0 on 1900-01-01).
++export function newMoonJd(k) {
++  const T = k / 1236.85;
++  const T2 = T * T;
++  const T3 = T2 * T;
++  let jd1 = 2415020.75933 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3;
++  jd1 += 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * RAD);
++  const M = 359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3;
++  const Mpr = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3;
++  const F = 21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3;
++  let c1 = (0.1734 - 0.000393 * T) * Math.sin(M * RAD) + 0.0021 * Math.sin(2 * M * RAD);
++  c1 = c1 - 0.4068 * Math.sin(Mpr * RAD) + 0.0161 * Math.sin(2 * Mpr * RAD);
++  c1 = c1 - 0.0004 * Math.sin(3 * Mpr * RAD);
++  c1 = c1 + 0.0104 * Math.sin(2 * F * RAD) - 0.0051 * Math.sin((M + Mpr) * RAD);
++  c1 = c1 - 0.0074 * Math.sin((M - Mpr) * RAD) + 0.0004 * Math.sin((2 * F + M) * RAD);
++  c1 = c1 - 0.0004 * Math.sin((2 * F - M) * RAD) - 0.0006 * Math.sin((2 * F + Mpr) * RAD);
++  c1 = c1 + 0.0010 * Math.sin((2 * F - Mpr) * RAD) + 0.0005 * Math.sin((2 * Mpr + M) * RAD);
++  const deltaT =
++    T < -11
++      ? 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T * T3
++      : -0.000278 + 0.000265 * T + 0.000262 * T2;
++  return jd1 + c1 - deltaT;
++}
++
++function getNewMoonDay(k, timeZone = 7) {
++  return Math.floor(newMoonJd(k) + 0.5 + timeZone / 24);
++}
++
++function getSunLongitudeSector(dayNumber, timeZone = 7) {
++  return Math.floor(sunLongitudeDeg(dayNumber - 0.5 - timeZone / 24) / 30);
++}
++
++function getLunarMonth11(yy, timeZone = 7) {
++  const off = jdn(yy, 12, 31) - 2415021;
++  const k = Math.floor(off / 29.530588853);
++  let nm = getNewMoonDay(k, timeZone);
++  if (getSunLongitudeSector(nm, timeZone) >= 9) nm = getNewMoonDay(k - 1, timeZone);
++  return nm;
++}
++
++function getLeapMonthOffset(a11, timeZone = 7) {
++  const k = Math.floor((a11 - 2415021.076998695) / 29.530588853 + 0.5);
++  let last = 0;
++  let i = 1;
++  let arc = getSunLongitudeSector(getNewMoonDay(k + i, timeZone), timeZone);
++  do {
++    last = arc;
++    i++;
++    arc = getSunLongitudeSector(getNewMoonDay(k + i, timeZone), timeZone);
++  } while (arc !== last && i < 14);
++  return i - 1;
++}
++
++/** Convert Gregorian (d, m, y) to Vietnamese lunar `{ day, month, year, leap }` (UTC+7). */
++export function solarToLunar(d, m, y) {
++  assertValidSolarDate(d, m, y);
++  const timeZone = 7;
++  const dayNumber = jdn(y, m, d);
++  let k = Math.floor((dayNumber - 2415021.076998695) / 29.530588853) + 1;
++  let monthStart = getNewMoonDay(k, timeZone);
++  while (monthStart > dayNumber) {
++    k -= 1;
++    monthStart = getNewMoonDay(k, timeZone);
++  }
++  let a11 = getLunarMonth11(y, timeZone);
++  let b11 = a11;
++  let lunarYear;
++  if (a11 >= monthStart) {
++    lunarYear = y;
++    a11 = getLunarMonth11(y - 1, timeZone);
++  } else {
++    lunarYear = y + 1;
++    b11 = getLunarMonth11(y + 1, timeZone);
++  }
++  const lunarDay = dayNumber - monthStart + 1;
++  const diff = Math.floor((monthStart - a11) / 29);
++  let lunarLeap = false;
++  let lunarMonth = diff + 11;
++  if (b11 - a11 > 365) {
++    const leapMonthDiff = getLeapMonthOffset(a11, timeZone);
++    if (diff >= leapMonthDiff) {
++      lunarMonth = diff + 10;
++      if (diff === leapMonthDiff) lunarLeap = true;
++    }
++  }
++  if (lunarMonth > 12) lunarMonth -= 12;
++  if (lunarMonth >= 11 && diff < 4) lunarYear -= 1;
++  return { day: lunarDay, month: lunarMonth, year: lunarYear, leap: lunarLeap };
++}
++
++/**
++ * Convert Vietnamese lunar (d, m, y, leap) to Gregorian `{ day, month, year }` (UTC+7).
++ * Throws a descriptive RangeError on impossible dates, days exceeding month length, or nonexistent leap months.
++ */
++export function lunarToSolar(d, m, y, leap = false) {
++  if (!Number.isInteger(y) || y < MIN_YEAR || y > MAX_YEAR) {
++    throw new RangeError(`Năm âm lịch phải nằm trong khoảng ${MIN_YEAR}–${MAX_YEAR}.`);
++  }
++  if (!Number.isInteger(m) || m < 1 || m > 12) {
++    throw new RangeError('Tháng âm lịch phải từ 1 đến 12.');
++  }
++  if (!Number.isInteger(d) || d < 1 || d > 30) {
++    throw new RangeError('Ngày âm lịch phải từ 1 đến 30.');
++  }
++  const isLeap = Boolean(leap);
++  const timeZone = 7;
++  let a11;
++  let b11;
++  if (m < 11) {
++    a11 = getLunarMonth11(y - 1, timeZone);
++    b11 = getLunarMonth11(y, timeZone);
++  } else {
++    a11 = getLunarMonth11(y, timeZone);
++    b11 = getLunarMonth11(y + 1, timeZone);
++  }
++  const k = Math.floor(0.5 + (a11 - 2415021.076998695) / 29.530588853);
++  let off = m - 11;
++  if (off < 0) off += 12;
++  const hasLeap = b11 - a11 > 365;
++  if (hasLeap) {
++    const leapOff = getLeapMonthOffset(a11, timeZone);
++    let leapMonth = leapOff - 2;
++    if (leapMonth <= 0) leapMonth += 12;
++    if (isLeap && m !== leapMonth) {
++      throw new RangeError(`Năm ${y} âm lịch không có tháng ${m} nhuận (tháng nhuận là tháng ${leapMonth}).`);
++    }
++    if (off >= leapOff || (isLeap && m === leapMonth)) off += 1;
++  } else if (isLeap) {
++    throw new RangeError(`Năm ${y} âm lịch không có tháng nhuận.`);
++  }
++  const monthStart = getNewMoonDay(k + off, timeZone);
++  const monthLength = getNewMoonDay(k + off + 1, timeZone) - monthStart;
++  if (d > monthLength) {
++    throw new RangeError(`Tháng ${m}${isLeap ? ' nhuận' : ''} năm ${y} âm lịch chỉ có ${monthLength} ngày.`);
++  }
++  return jdnToDate(monthStart + d - 1);
++}
+diff --git a/src/shared/bazi/pillars.js b/src/shared/bazi/pillars.js
+new file mode 100644
+index 0000000..7fa68ff
+--- /dev/null
++++ b/src/shared/bazi/pillars.js
+@@ -0,0 +1,382 @@
++// Core BaZi (Four Pillars) calculation engine: pure JS, zero DOM, deterministic.
++import {
++  JIE_TERMS,
++  MIN_YEAR,
++  MAX_YEAR,
++  assertValidSolarDate,
++  jdn,
++  lunarToSolar,
++  solarTermTime,
++  solarToLunar,
++} from './calendar.js';
++import { resolvePlace } from './places.js';
++
++export const ELEMENTS = ['Mộc', 'Hỏa', 'Thổ', 'Kim', 'Thủy'];
++
++export const STEMS = [
++  { index: 0, name: 'Giáp', element: 'Mộc', yinYang: 'Dương' },
++  { index: 1, name: 'Ất', element: 'Mộc', yinYang: 'Âm' },
++  { index: 2, name: 'Bính', element: 'Hỏa', yinYang: 'Dương' },
++  { index: 3, name: 'Đinh', element: 'Hỏa', yinYang: 'Âm' },
++  { index: 4, name: 'Mậu', element: 'Thổ', yinYang: 'Dương' },
++  { index: 5, name: 'Kỷ', element: 'Thổ', yinYang: 'Âm' },
++  { index: 6, name: 'Canh', element: 'Kim', yinYang: 'Dương' },
++  { index: 7, name: 'Tân', element: 'Kim', yinYang: 'Âm' },
++  { index: 8, name: 'Nhâm', element: 'Thủy', yinYang: 'Dương' },
++  { index: 9, name: 'Quý', element: 'Thủy', yinYang: 'Âm' },
++];
++
++export const BRANCHES = [
++  { index: 0, name: 'Tý', element: 'Thủy', yinYang: 'Dương', hidden: [9] },
++  { index: 1, name: 'Sửu', element: 'Thổ', yinYang: 'Âm', hidden: [5, 9, 7] },
++  { index: 2, name: 'Dần', element: 'Mộc', yinYang: 'Dương', hidden: [0, 2, 4] },
++  { index: 3, name: 'Mão', element: 'Mộc', yinYang: 'Âm', hidden: [1] },
++  { index: 4, name: 'Thìn', element: 'Thổ', yinYang: 'Dương', hidden: [4, 1, 9] },
++  { index: 5, name: 'Tỵ', element: 'Hỏa', yinYang: 'Âm', hidden: [2, 6, 4] },
++  { index: 6, name: 'Ngọ', element: 'Hỏa', yinYang: 'Dương', hidden: [3, 5] },
++  { index: 7, name: 'Mùi', element: 'Thổ', yinYang: 'Âm', hidden: [5, 3, 1] },
++  { index: 8, name: 'Thân', element: 'Kim', yinYang: 'Dương', hidden: [6, 8, 4] },
++  { index: 9, name: 'Dậu', element: 'Kim', yinYang: 'Âm', hidden: [7] },
++  { index: 10, name: 'Tuất', element: 'Thổ', yinYang: 'Dương', hidden: [4, 7, 3] },
++  { index: 11, name: 'Hợi', element: 'Thủy', yinYang: 'Âm', hidden: [8, 0] },
++];
++
++// Standard 60-pair (30 entries) Nap Am table indexed by Math.floor(sexagenaryIndex / 2), 0 = Giap Ty.
++export const NAP_AM_TABLE = [
++  'Hải Trung Kim',
++  'Lô Trung Hỏa',
++  'Đại Lâm Mộc',
++  'Lộ Bàng Thổ',
++  'Kiếm Phong Kim',
++  'Sơn Đầu Hỏa',
++  'Giản Hạ Thủy',
++  'Thành Đầu Thổ',
++  'Bạch Lạp Kim',
++  'Dương Liễu Mộc',
++  'Tuyền Trung Thủy',
++  'Ốc Thượng Thổ',
++  'Tích Lịch Hỏa',
++  'Tùng Bách Mộc',
++  'Trường Lưu Thủy',
++  'Sa Trung Kim',
++  'Sơn Hạ Hỏa',
++  'Bình Địa Mộc',
++  'Bích Thượng Thổ',
++  'Kim Bạch Kim',
++  'Phúc Đăng Hỏa',
++  'Thiên Hà Thủy',
++  'Đại Trạch Thổ',
++  'Thoa Xuyến Kim',
++  'Tang Đố Mộc',
++  'Đại Khê Thủy',
++  'Sa Trung Thổ',
++  'Thiên Thượng Hỏa',
++  'Thạch Lựu Mộc',
++  'Đại Hải Thủy',
++];
++
++const HIDDEN_WEIGHTS = {
++  1: [1.0],
++  2: [0.7, 0.3],
++  3: [0.6, 0.3, 0.1],
++};
++
++const mod = (n, m) => ((n % m) + m) % m;
++const elemIdxOf = (name) => ELEMENTS.indexOf(name);
++
++/** Sexagenary index 0..59 (0 = Giap Ty) for matching parity (stemIndex, branchIndex). */
++export function sexagenaryIndex(stemIndex, branchIndex) {
++  return mod(6 * stemIndex - 5 * branchIndex, 60);
++}
++
++/** Nap Am name for `(stemIndex, branchIndex)`. */
++export function napAmOf(stemIndex, branchIndex) {
++  return NAP_AM_TABLE[Math.floor(sexagenaryIndex(stemIndex, branchIndex) / 2)];
++}
++
++/** Ten Gods ("Thập thần") of `stemIndex` relative to the Day Master (`dmStemIndex`). */
++export function thapThanOf(dmStemIndex, stemIndex) {
++  const dmElem = Math.floor(dmStemIndex / 2);
++  const stElem = Math.floor(stemIndex / 2);
++  const samePol = dmStemIndex % 2 === stemIndex % 2;
++  const diff = mod(stElem - dmElem, 5);
++  if (diff === 0) return samePol ? 'Tỷ Kiên' : 'Kiếp Tài';
++  if (diff === 1) return samePol ? 'Thực Thần' : 'Thương Quan';
++  if (diff === 2) return samePol ? 'Thiên Tài' : 'Chính Tài';
++  if (diff === 3) return samePol ? 'Thất Sát' : 'Chính Quan';
++  return samePol ? 'Thiên Ấn' : 'Chính Ấn';
++}
++
++function makePillar(stemIndex, branchIndex, dmStemIndex, { isDayMaster = false } = {}) {
++  const stem = STEMS[stemIndex];
++  const branch = BRANCHES[branchIndex];
++  const weights = HIDDEN_WEIGHTS[branch.hidden.length];
++  return {
++    name: `${stem.name} ${branch.name}`,
++    stemIndex,
++    branchIndex,
++    stem: stem.name,
++    branch: branch.name,
++    element: stem.element,
++    stemElement: stem.element,
++    branchElement: branch.element,
++    yinYang: stem.yinYang,
++    branchYinYang: branch.yinYang,
++    napAm: napAmOf(stemIndex, branchIndex),
++    thapThan: isDayMaster ? 'Nhật chủ' : thapThanOf(dmStemIndex, stemIndex),
++    hiddenStems: branch.hidden.map((hsIdx, i) => {
++      const hs = STEMS[hsIdx];
++      return {
++        stemIndex: hsIdx,
++        stem: hs.name,
++        element: hs.element,
++        yinYang: hs.yinYang,
++        weight: weights[i],
++        thapThan: thapThanOf(dmStemIndex, hsIdx),
++      };
++    }),
++  };
++}
++
++function computeElementsAndStrength(pillars, dmStemIndex) {
++  const raw = { Mộc: 0, Hỏa: 0, Thổ: 0, Kim: 0, Thủy: 0 };
++  const active = [pillars.hour, pillars.day, pillars.month, pillars.year].filter(Boolean);
++  let totalRaw = 0;
++
++  for (const p of active) {
++    raw[p.stemElement] += 1;
++    totalRaw += 1;
++    for (const hs of p.hiddenStems) {
++      raw[hs.element] += hs.weight;
++      totalRaw += hs.weight;
++    }
++  }
++
++  const missingElements = ELEMENTS.filter((e) => raw[e] === 0);
++  const percentages = {};
++  let pctSum = 0;
++  let maxKey = null;
++  for (const e of ELEMENTS) {
++    if (raw[e] === 0) {
++      percentages[e] = 0;
++      continue;
++    }
++    const v = Math.round((raw[e] / totalRaw) * 1000) / 10;
++    percentages[e] = v;
++    pctSum += v;
++    if (!maxKey || raw[e] > raw[maxKey]) maxKey = e;
++  }
++  if (maxKey) {
++    const residual = Math.round((100 - pctSum) * 10) / 10;
++    percentages[maxKey] = Math.round((percentages[maxKey] + residual) * 10) / 10;
++  }
++
++  const dmElemIdx = elemIdxOf(STEMS[dmStemIndex].element);
++  const dmElem = ELEMENTS[dmElemIdx];
++  const prodElem = ELEMENTS[mod(dmElemIdx - 1, 5)];
++  // Month branch carries 2x weight for quick strength assessment.
++  let supportRaw = raw[dmElem] + raw[prodElem];
++  for (const hs of pillars.month.hiddenStems) {
++    if (hs.element === dmElem || hs.element === prodElem) supportRaw += hs.weight;
++  }
++  const supportPct = Math.round((supportRaw / (totalRaw + 1)) * 1000) / 10;
++  const label = supportPct >= 55 ? 'Thân vượng' : supportPct <= 40 ? 'Thân nhược' : 'Trung hòa';
++
++  return {
++    elements: percentages,
++    missingElements,
++    strength: {
++      label,
++      supportPct,
++      dmElement: dmElem,
++      resourceElement: prodElem,
++    },
++  };
++}
++
++function addMonthsToDate({ year, month, day }, months) {
++  const total = year * 12 + (month - 1) + months;
++  const targetYear = Math.floor(total / 12);
++  const targetMonth = (total % 12) + 1;
++  const maxDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
++  return { year: targetYear, month: targetMonth, day: Math.min(day, maxDay) };
++}
++
++const dateKey = (d) => d.year * 10000 + d.month * 100 + d.day;
++
++/** Return the active Dai Van pillar for `now` (Vietnam UTC+7 date compared against exact startDate), or null. */
++export function findCurrentDaiVan(result, now = new Date()) {
++  const list = result?.daiVan?.pillars;
++  if (!list?.length) return null;
++  const vn = new Date(now.getTime() + 7 * 3600000);
++  const todayKey = dateKey({
++    year: vn.getUTCFullYear(),
++    month: vn.getUTCMonth() + 1,
++    day: vn.getUTCDate(),
++  });
++  return list.find((dv) => todayKey >= dateKey(dv.startDate) && todayKey < dateKey(dv.endDate)) || null;
++}
++
++/**
++ * Compute BaZi (Four Pillars) reading data for solar or lunar input.
++ * Note: Historical time-zone changes (e.g. UTC+8 in South Vietnam during 1960–1975)
++ * are not modelled; standard Vietnam time is treated as UTC+7.
++ */
++export function computeBazi(input) {
++  const calendar = input?.calendar === 'lunar' ? 'lunar' : 'solar';
++  const timeKnown = input?.timeKnown !== false;
++  const gender = input?.gender === 'female' ? 'female' : 'male';
++  const day = Number(input?.day);
++  const month = Number(input?.month);
++  const year = Number(input?.year);
++  const leap = Boolean(input?.leap);
++
++  let solar;
++  let lunar;
++  if (calendar === 'lunar') {
++    solar = lunarToSolar(day, month, year, leap);
++    lunar = { day, month, year, leap };
++  } else {
++    assertValidSolarDate(day, month, year);
++    solar = { day, month, year };
++    lunar = solarToLunar(day, month, year);
++  }
++  if (solar.year < MIN_YEAR || solar.year > MAX_YEAR) {
++    throw new RangeError(`Năm dương lịch sau quy đổi phải nằm trong khoảng ${MIN_YEAR}–${MAX_YEAR}.`);
++  }
++
++  let clockHour = 12;
++  let clockMinute = 0;
++  if (timeKnown) {
++    clockHour = Number(input?.hour);
++    clockMinute = Number(input?.minute ?? 0);
++    if (!Number.isInteger(clockHour) || clockHour < 0 || clockHour > 23) {
++      throw new RangeError('Giờ sinh phải là số nguyên từ 0 đến 23.');
++    }
++    if (!Number.isInteger(clockMinute) || clockMinute < 0 || clockMinute > 59) {
++      throw new RangeError('Phút sinh phải là số nguyên từ 0 đến 59.');
++    }
++  }
++
++  const place = resolvePlace(input?.place);
++  // UTC birth instant from wall clock + place UTC offset (default UTC+7 for Vietnam).
++  const wallUtcLikeMs = Date.UTC(solar.year, solar.month - 1, solar.day, clockHour, clockMinute, 0);
++  const birthUtcMs = wallUtcLikeMs - place.utcOffset * 3600000;
++
++  // Local mean solar time for Day and Hour pillars: clock + (longitude - 15 * utcOffset) * 4 minutes.
++  // When timeKnown is false, keep the entered solar date at 12:00 without longitude shift (Q4).
++  const solarShiftMs = timeKnown ? (place.longitude - 15 * place.utcOffset) * 4 * 60000 : 0;
++  const solarWall = new Date(wallUtcLikeMs + solarShiftMs);
++  const localSolar = {
++    year: solarWall.getUTCFullYear(),
++    month: solarWall.getUTCMonth() + 1,
++    day: solarWall.getUTCDate(),
++    hour: solarWall.getUTCHours(),
++    minute: solarWall.getUTCMinutes(),
++  };
++
++  // Year & Month pillars switch at exact astronomical solar term UTC instants.
++  const lapXuanCurrent = solarTermTime(solar.year, 315);
++  const baziYear = birthUtcMs >= lapXuanCurrent ? solar.year : solar.year - 1;
++  const yearStemIdx = mod(baziYear - 4, 10);
++  const yearBranchIdx = mod(baziYear - 4, 12);
++
++  const jieTimes = JIE_TERMS.map((term, i) => solarTermTime(i === 11 ? baziYear + 1 : baziYear, term.deg));
++  jieTimes.push(solarTermTime(baziYear + 1, 315)); // Lap Xuan ending the BaZi year
++
++  let mOffset = 0;
++  for (let i = 0; i < 12; i++) {
++    if (birthUtcMs >= jieTimes[i] && birthUtcMs < jieTimes[i + 1]) {
++      mOffset = i;
++      break;
++    }
++  }
++  const prevJieMs = jieTimes[mOffset];
++  const nextJieMs = jieTimes[mOffset + 1];
++  const nearTerm = Math.min(Math.abs(birthUtcMs - prevJieMs), Math.abs(nextJieMs - birthUtcMs)) <= 30 * 60000;
++
++  // Ngu Ho Don (Five Tigers): Dan month stem starts at Binh(2) for Giap/Ky, Mau(4) for At/Canh, etc.
++  const danMonthStem = mod((yearStemIdx % 5) * 2 + 2, 10);
++  const monthStemIdx = mod(danMonthStem + mOffset, 10);
++  const monthBranchIdx = JIE_TERMS[mOffset].branchIndex;
++
++  // Day pillar rolls over at 23:00 local mean solar time.
++  const dayJdn = jdn(localSolar.year, localSolar.month, localSolar.day) + (localSolar.hour >= 23 ? 1 : 0);
++  const daySexa = mod(dayJdn + 49, 60);
++  const dayStemIdx = daySexa % 10;
++  const dayBranchIdx = daySexa % 12;
++
++  const yearPillar = makePillar(yearStemIdx, yearBranchIdx, dayStemIdx);
++  const monthPillar = makePillar(monthStemIdx, monthBranchIdx, dayStemIdx);
++  const dayPillar = makePillar(dayStemIdx, dayBranchIdx, dayStemIdx, { isDayMaster: true });
++
++  let hourPillar = null;
++  if (timeKnown) {
++    const hourBranchIdx = Math.floor(((localSolar.hour + 1) % 24) / 2);
++    // Ngu Thu Don (Five Rats): Ty hour stem starts at Giap(0) for Giap/Ky, Binh(2) for At/Canh, etc.
++    const tyHourStem = (dayStemIdx % 5) * 2;
++    const hourStemIdx = mod(tyHourStem + hourBranchIdx, 10);
++    hourPillar = makePillar(hourStemIdx, hourBranchIdx, dayStemIdx);
++  }
++
++  const pillars = {
++    hour: hourPillar,
++    day: dayPillar,
++    month: monthPillar,
++    year: yearPillar,
++  };
++
++  const { elements, missingElements, strength } = computeElementsAndStrength(pillars, dayStemIdx);
++
++  // Dai Van (10-year Luck Pillars): start date = birth solar date + startAgeYears*12 + startAgeMonths months
++  const yearIsYang = yearStemIdx % 2 === 0;
++  const forward = yearIsYang === (gender === 'male');
++  const jieDeltaMs = forward ? nextJieMs - birthUtcMs : birthUtcMs - prevJieMs;
++  const totalMonths = Math.max(0, Math.round((jieDeltaMs / 86400000) * 4)); // 3 days = 1 year, 1 day = 4 months
++  const startAgeYears = Math.floor(totalMonths / 12);
++  const startAgeMonths = totalMonths % 12;
++  const monthSexa = sexagenaryIndex(monthStemIdx, monthBranchIdx);
++  const daiVanPillars = [];
++  for (let i = 1; i <= 8; i++) {
++    const idx = mod(monthSexa + (forward ? i : -i), 60);
++    const p = makePillar(idx % 10, idx % 12, dayStemIdx);
++    const age = startAgeYears + (i - 1) * 10;
++    const monthsFromBirth = startAgeYears * 12 + startAgeMonths + (i - 1) * 120;
++    const startDate = addMonthsToDate(solar, monthsFromBirth);
++    const endDate = addMonthsToDate(solar, monthsFromBirth + 120);
++    daiVanPillars.push({
++      step: i,
++      ...p,
++      startAge: age,
++      startMonths: startAgeMonths,
++      startDate,
++      endDate,
++      startYear: startDate.year,
++      endYear: endDate.year,
++    });
++  }
++
++  return {
++    calendar,
++    gender,
++    timeKnown,
++    nearTerm,
++    solarDate: solar,
++    lunarDate: lunar,
++    clockTime: timeKnown ? { hour: clockHour, minute: clockMinute } : null,
++    localSolarTime: localSolar,
++    place,
++    pillars,
++    dayMaster: STEMS[dayStemIdx],
++    elements,
++    missingElements,
++    strength,
++    daiVan: {
++      forward,
++      direction: forward ? 'Thuận' : 'Nghịch',
++      startAgeYears,
++      startAgeMonths,
++      pillars: daiVanPillars,
++    },
++  };
++}
+diff --git a/src/shared/bazi/places.js b/src/shared/bazi/places.js
+new file mode 100644
+index 0000000..0be6300
+--- /dev/null
++++ b/src/shared/bazi/places.js
+@@ -0,0 +1,143 @@
++// Pre-2025 Vietnamese 63 provinces/cities with capital longitudes to 0.1°,
++// sorted alphabetically with Hà Nội and TP. Hồ Chí Minh first, plus a manual foreign/other entry.
++
++const RAW_PROVINCES = [
++  ['An Giang', 105.4],
++  ['Bà Rịa - Vũng Tàu', 107.2],
++  ['Bắc Giang', 106.2],
++  ['Bắc Kạn', 105.8],
++  ['Bạc Liêu', 105.7],
++  ['Bắc Ninh', 106.1],
++  ['Bến Tre', 106.4],
++  ['Bình Định', 109.2],
++  ['Bình Dương', 106.7],
++  ['Bình Phước', 106.9],
++  ['Bình Thuận', 108.1],
++  ['Cà Mau', 105.2],
++  ['Cần Thơ', 105.8],
++  ['Cao Bằng', 106.3],
++  ['Đà Nẵng', 108.2],
++  ['Đắk Lắk', 108.0],
++  ['Đắk Nông', 107.7],
++  ['Điện Biên', 103.0],
++  ['Đồng Nai', 106.8],
++  ['Đồng Tháp', 105.6],
++  ['Gia Lai', 108.0],
++  ['Hà Giang', 105.0],
++  ['Hà Nam', 105.9],
++  ['Hà Tĩnh', 105.9],
++  ['Hải Dương', 106.3],
++  ['Hải Phòng', 106.7],
++  ['Hậu Giang', 105.5],
++  ['Hòa Bình', 105.3],
++  ['Hưng Yên', 106.1],
++  ['Khánh Hòa', 109.2],
++  ['Kiên Giang', 105.1],
++  ['Kon Tum', 108.0],
++  ['Lai Châu', 103.5],
++  ['Lâm Đồng', 108.4],
++  ['Lạng Sơn', 106.8],
++  ['Lào Cai', 104.0],
++  ['Long An', 106.4],
++  ['Nam Định', 106.2],
++  ['Nghệ An', 105.7],
++  ['Ninh Bình', 106.0],
++  ['Ninh Thuận', 109.0],
++  ['Phú Thọ', 105.4],
++  ['Phú Yên', 109.3],
++  ['Quảng Bình', 106.6],
++  ['Quảng Nam', 108.5],
++  ['Quảng Ngãi', 108.8],
++  ['Quảng Ninh', 107.1],
++  ['Quảng Trị', 107.2],
++  ['Sóc Trăng', 106.0],
++  ['Sơn La', 103.9],
++  ['Tây Ninh', 106.1],
++  ['Thái Bình', 106.3],
++  ['Thái Nguyên', 105.8],
++  ['Thanh Hóa', 105.8],
++  ['Thừa Thiên Huế', 107.6],
++  ['Tiền Giang', 106.4],
++  ['Trà Vinh', 106.3],
++  ['Tuyên Quang', 105.2],
++  ['Vĩnh Long', 106.0],
++  ['Vĩnh Phúc', 105.6],
++  ['Yên Bái', 104.9],
++];
++
++const FEATURED = [
++  { id: 'ha-noi', name: 'Hà Nội', longitude: 105.8, utcOffset: 7 },
++  { id: 'tp-ho-chi-minh', name: 'TP. Hồ Chí Minh', longitude: 106.7, utcOffset: 7 },
++];
++
++const slug = (name) =>
++  name
++    .normalize('NFD')
++    .replace(/[\u0300-\u036f]/g, '')
++    .replace(/đ/g, 'd')
++    .replace(/Đ/g, 'D')
++    .toLowerCase()
++    .replace(/[^a-z0-9]+/g, '-')
++    .replace(/^-|-$/g, '');
++
++const OTHER_VN = RAW_PROVINCES.map(([name, longitude]) => ({
++  id: slug(name),
++  name,
++  longitude,
++  utcOffset: 7,
++})).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
++
++/** All 63 pre-2025 provinces/cities of Vietnam: Hà Nội and TP. Hồ Chí Minh first, then alphabetical. */
++export const VN_PLACES = [...FEATURED, ...OTHER_VN];
++
++export const CUSTOM_PLACE_ID = 'other';
++
++export const PLACES = [
++  ...VN_PLACES,
++  { id: CUSTOM_PLACE_ID, name: 'Nước ngoài / Khác', longitude: 105.0, utcOffset: 7, custom: true },
++];
++
++function parseNumberField(value, label, min, max) {
++  if (
++    value === undefined ||
++    value === null ||
++    typeof value === 'boolean' ||
++    (typeof value === 'string' && value.trim() === '')
++  ) {
++    throw new RangeError(`${label} không được để trống.`);
++  }
++  const n = Number(value);
++  if (!Number.isFinite(n) || n < min || n > max) {
++    throw new RangeError(`${label} phải là số hợp lệ trong khoảng ${min} đến ${max}.`);
++  }
++  return n;
++}
++
++/** Resolve a place argument (string name/id or object) into `{ id, name, longitude, utcOffset, custom }`. */
++export function resolvePlace(input) {
++  if (!input) return VN_PLACES[0];
++  if (typeof input === 'string') {
++    const key = input.trim().toLowerCase();
++    const hit = VN_PLACES.find((p) => p.id === key || p.name.toLowerCase() === key || slug(p.name) === slug(input));
++    if (!hit) throw new RangeError(`Không tìm thấy địa danh "${input}".`);
++    return { ...hit, custom: false };
++  }
++  const isCustom = input.id === CUSTOM_PLACE_ID || input.custom === true || (!input.id && ('longitude' in input || 'utcOffset' in input));
++  if (!isCustom && input.id) {
++    const base = VN_PLACES.find((p) => p.id === input.id || p.name === input.name);
++    if (base) return { ...base, custom: false };
++  }
++  const longitude = parseNumberField(input.longitude, 'Kinh độ', -180, 180);
++  const utcOffset = input.utcOffset === undefined && !isCustom
++    ? 7
++    : input.utcOffset === undefined && !('utcOffset' in input)
++      ? 7
++      : parseNumberField(input.utcOffset, 'Múi giờ UTC', -12, 14);
++  return {
++    id: input.id || CUSTOM_PLACE_ID,
++    name: input.name || 'Nước ngoài / Khác',
++    longitude: Math.round(longitude * 100) / 100,
++    utcOffset,
++    custom: Boolean(isCustom),
++  };
++}
+diff --git a/src/shared/bazi/reading.js b/src/shared/bazi/reading.js
+new file mode 100644
+index 0000000..39d8473
+--- /dev/null
++++ b/src/shared/bazi/reading.js
+@@ -0,0 +1,74 @@
++// Original concise Vietnamese reading generator for quick BaZi overview.
++
++import { findCurrentDaiVan } from './pillars.js';
++
++const pad2 = (n) => String(n).padStart(2, '0');
++const fmtDate = (d) => `${pad2(d.day)}/${pad2(d.month)}/${d.year}`;
++const ymdKey = (d) => d.year * 10000 + d.month * 100 + d.day;
++
++const DM_NATURES = {
++  Giáp: 'Nhật chủ Giáp Mộc tựa cây đại thụ vươn thẳng: bạn có chủ kiến rõ ràng, coi trọng chữ tín và sẵn sàng gánh vác phần việc lớn. Khi tìm được mục tiêu xứng đáng, sự kiên định tự nhiên sẽ kéo mọi người đi cùng bạn.',
++  Ất: 'Nhật chủ Ất Mộc như nhành hoa cỏ mềm dẻo: bạn tinh tế, khéo ứng biến và biết tìm đường vòng thông minh thay vì đối đầu trực diện. Sự bền bỉ âm thầm giúp bạn trụ vững qua nhiều thay đổi.',
++  Bính: 'Nhật chủ Bính Hỏa tựa nắng ban mai ấm áp: bạn cởi mở, nhiệt thành và dễ truyền năng lượng tích cực cho tập thể. Giữ nhịp nghỉ đều đặn sẽ giúp ánh sáng ấy bền lâu hơn thay vì cháy vội.',
++  Đinh: 'Nhật chủ Đinh Hỏa như ngọn đèn đêm bền bỉ: bạn sâu sắc, quan sát tinh và hết lòng với những điều mình thực sự tin tưởng. Sự tập trung lặng lẽ thường tạo ra bước ngoặt bất ngờ nhất.',
++  Mậu: 'Nhật chủ Mậu Thổ ví như núi đá vững chãi: bạn điềm tĩnh, đáng tin cậy và tạo cảm giác an toàn cho người xung quanh. Thêm một chút linh hoạt khi cơ hội mới gõ cửa sẽ giúp bạn tiến xa hơn.',
++  Kỷ: 'Nhật chủ Kỷ Thổ tựa mảnh đất phù sa nuôi dưỡng: bạn chu đáo, thực tế và giỏi thu xếp hậu cần cho cả nhóm. Đừng quên dành khoảng trống cho nhu cầu của riêng mình trước khi lo cho mọi người.',
++  Canh: 'Nhật chủ Canh Kim như thanh thép được tôi luyện: bạn dứt khoát, thẳng thắn, trọng công bằng và hành động nhanh khi đã quyết. Tiết chế đôi chút góc cạnh trong lời nói sẽ giúp kết nối êm thuận hơn.',
++  Tân: 'Nhật chủ Tân Kim tựa món trang sức tinh xảo: bạn có gu thẩm mỹ nhạy bén, kỹ tính và dễ nhận ra chi tiết người khác bỏ sót. Đặt niềm tin vào giá trị cốt lõi của mình giúp bạn bớt áp lực cầu toàn.',
++  Nhâm: 'Nhật chủ Nhâm Thủy như dòng sông lớn rộng mở: bạn thông minh, ưa khám phá và nhìn thấy bức tranh rộng nhanh hơn số đông. Neo lại bằng kỷ luật nhỏ mỗi ngày sẽ giữ hướng đi thật sắc nét.',
++  Quý: 'Nhật chủ Quý Thủy tựa giọt sương mai dịu dàng: bạn giàu trực giác, đồng cảm sâu và uyển chuyển trong giao tiếp. Chọn lọc môi trường phù hợp sẽ giúp sự nhạy cảm ấy trở thành thế mạnh sáng tạo.',
++};
++
++const STRENGTH_NOTES = {
++  'Thân vượng': 'Bản mệnh vững vàng, nội lực dồi dào — hợp với việc chủ động mở lối và chia sẻ bớt áp lực qua hành động thực tế.',
++  'Thân nhược': 'Bản mệnh thiên về sự mềm mỏng, nhạy với ngoại cảnh — nên ưu tiên cộng sự ăn ý và bồi đắp nền tảng trước khi dàn trải sức.',
++  'Trung hòa': 'Âm dương ngũ hành cân bằng vừa phải — bạn dễ thích nghi với nhiều hoàn cảnh mà không bị thái quá về một cực nào.',
++};
++
++const ELEMENT_TIPS = {
++  Mộc: 'xanh lá, hướng Đông',
++  Hỏa: 'đỏ ấm, cam hoặc tím, hướng Nam',
++  Thổ: 'vàng đất, nâu ấm, trung tâm hoặc Đông Bắc / Tây Nam',
++  Kim: 'trắng sáng, ánh kim, hướng Tây',
++  Thủy: 'xanh dương, đen than, hướng Bắc',
++};
++
++/** Generate 4 short original Vietnamese paragraphs summarizing the BaZi chart. */
++export function quickReading(result, now = new Date()) {
++  const { dayMaster, strength, elements, missingElements, daiVan } = result;
++  const p1 = DM_NATURES[dayMaster.name] || DM_NATURES.Giáp;
++
++  const vn = new Date(now.getTime() + 7 * 3600000);
++  const today = {
++    year: vn.getUTCFullYear(),
++    month: vn.getUTCMonth() + 1,
++    day: vn.getUTCDate(),
++  };
++  const todayLabel = fmtDate(today);
++  const curDv = findCurrentDaiVan(result, now);
++  const firstDv = daiVan.pillars[0];
++  const startAgeText = firstDv
++    ? (firstDv.startMonths ? `${firstDv.startAge} tuổi ${firstDv.startMonths} tháng` : `${firstDv.startAge} tuổi`)
++    : '';
++  const dvNote = curDv
++    ? `Theo lịch hiện tại (${todayLabel}), bạn đang ở đại vận ${curDv.name} (${fmtDate(curDv.startDate)} – ${fmtDate(curDv.endDate)}, từ ${curDv.startAge} tuổi).`
++    : firstDv && ymdKey(today) < ymdKey(firstDv.startDate)
++      ? `Hiện tại (${todayLabel}) bạn chưa bước vào đại vận đầu tiên (${firstDv.name} bắt đầu từ ${fmtDate(firstDv.startDate)}, ${startAgeText}).`
++      : `Chu kỳ đại vận chính giúp bạn quan sát nhịp chuyển biến lớn theo từng mười năm.`;
++
++  const p2 = `${strength.label} (${strength.supportPct}%): ${STRENGTH_NOTES[strength.label]} ${dvNote}`;
++
++  const sorted = Object.entries(elements).sort((a, b) => b[1] - a[1]);
++  const [domName, domPct] = sorted[0];
++  let p3 = `Ngũ hành nổi trội nhất là ${domName} (${domPct}%).`;
++  if (missingElements.length) {
++    const tips = missingElements.map((e) => `${e} (${ELEMENT_TIPS[e]})`).join('; ');
++    p3 += ` Hành khuyết trong lá số gồm ${missingElements.join(', ')}; có thể bổ sung nhẹ nhàng qua sắc thái ${tips}.`;
++  } else {
++    const [lowName] = sorted[sorted.length - 1];
++    p3 += ` Ngũ hành có đủ cả năm hành; có thể điểm xuyết thêm hành nhẹ nhất là ${lowName} (${ELEMENT_TIPS[lowName]}).`;
++  }
++
++  const p4 = 'Chỉ mang tính tham khảo, giải trí.';
++  return [p1, p2, p3, p4].join('\n\n');
++}
+diff --git a/src/styles/bazi.css b/src/styles/bazi.css
+new file mode 100644
+index 0000000..42afa97
+--- /dev/null
++++ b/src/styles/bazi.css
+@@ -0,0 +1,636 @@
++/* Dark starry modal dialog for the Secretary's BaZi quick reading. */
++
++.bazi-modal {
++  padding: 12px;
++  align-items: end;
++  justify-items: center;
++  -webkit-backdrop-filter: none;
++  backdrop-filter: none;
++  background: linear-gradient(180deg, rgba(5, 8, 16, 0) 0%, rgba(5, 8, 16, 0) 40%, rgba(5, 8, 16, .22) 100%);
++}
++
++.bazi-card {
++  --bz-gold: #D9B25F;
++  --bz-gold-soft: rgba(217, 178, 95, .14);
++  --bz-gold-line: rgba(217, 178, 95, .36);
++  --bz-moc: #4CAF7A;
++  --bz-hoa: #E0605A;
++  --bz-tho: #C9964A;
++  --bz-kim: #D7D2C4;
++  --bz-thuy: #4FA3E0;
++
++  position: relative;
++  display: flex;
++  flex-direction: column;
++  width: min(880px, 100%);
++  height: auto;
++  max-width: 100%;
++  max-height: 90vh;
++  overflow: hidden;
++  border-radius: 18px;
++  border: 1px solid var(--bz-gold-line);
++  color: #F2EFE6;
++  font-family: var(--font);
++  box-shadow: 0 28px 80px rgba(0, 0, 0, .68), inset 0 1px 0 rgba(255, 240, 200, .14);
++  /* Pure CSS starry night sky + subtle radial star dots */
++  background:
++    radial-gradient(1.4px 1.4px at 14% 19%, rgba(255, 246, 214, .85), transparent),
++    radial-gradient(1.1px 1.1px at 31% 74%, rgba(217, 178, 95, .75), transparent),
++    radial-gradient(1.6px 1.6px at 54% 13%, rgba(255, 255, 255, .72), transparent),
++    radial-gradient(1.1px 1.1px at 78% 28%, rgba(217, 178, 95, .7), transparent),
++    radial-gradient(1.3px 1.3px at 87% 69%, rgba(255, 244, 210, .65), transparent),
++    radial-gradient(1px 1px at 66% 85%, rgba(164, 198, 255, .7), transparent),
++    radial-gradient(1.3px 1.3px at 22% 46%, rgba(255, 255, 255, .55), transparent),
++    radial-gradient(1px 1px at 92% 16%, rgba(255, 255, 255, .58), transparent),
++    radial-gradient(75% 70% at 78% 18%, rgba(217, 178, 95, .13), transparent 64%),
++    radial-gradient(80% 75% at 20% 88%, rgba(62, 102, 176, .18), transparent 68%),
++    linear-gradient(155deg, #0A0E1B 0%, #11182C 52%, #090D18 100%);
++}
++
++.bazi-head {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 12px;
++  padding: 14px 20px;
++  border-bottom: 1px solid rgba(217, 178, 95, .2);
++  background: rgba(8, 12, 24, .58);
++}
++
++.bazi-title-wrap {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++}
++
++.bazi-head h2 {
++  margin: 0;
++  font-size: 1.08rem;
++  font-weight: 700;
++  letter-spacing: .02em;
++  color: var(--bz-gold);
++}
++
++.bazi-role-pill {
++  padding: 3px 10px;
++  border-radius: 999px;
++  font-size: .72rem;
++  font-weight: 600;
++  color: #F6E6BC;
++  background: rgba(217, 178, 95, .16);
++  border: 1px solid rgba(217, 178, 95, .36);
++}
++
++.bazi-close {
++  all: unset;
++  width: 32px;
++  height: 32px;
++  display: grid;
++  place-items: center;
++  border-radius: 9px;
++  font-size: 1.35rem;
++  line-height: 1;
++  color: #D7D2C4;
++  cursor: pointer;
++  border: 1px solid rgba(255, 255, 255, .12);
++  background: rgba(255, 255, 255, .04);
++}
++.bazi-close:hover { background: rgba(217, 178, 95, .18); color: #FFF7DF; border-color: var(--bz-gold-line); }
++.bazi-close:focus-visible { outline: 2px solid var(--bz-gold); outline-offset: 2px; }
++
++.bazi-grid {
++  flex: 1;
++  min-height: 0;
++  display: grid;
++  grid-template-columns: minmax(270px, 345px) minmax(0, 1fr);
++}
++
++.bazi-left {
++  display: flex;
++  flex-direction: column;
++  gap: 12px;
++  padding: 16px 18px;
++  border-right: 1px solid rgba(217, 178, 95, .18);
++  background: rgba(8, 11, 22, .45);
++  overflow-y: auto;
++}
++
++.bazi-field {
++  display: flex;
++  flex-direction: column;
++  gap: 6px;
++}
++
++.bazi-label-row {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 8px;
++}
++
++.bazi-label {
++  font-size: .74rem;
++  font-weight: 700;
++  text-transform: uppercase;
++  letter-spacing: .05em;
++  color: #CBBF9F;
++}
++
++.bazi-seg {
++  display: grid;
++  grid-template-columns: 1fr 1fr;
++  gap: 4px;
++  padding: 3px;
++  border-radius: 10px;
++  background: rgba(255, 255, 255, .04);
++  border: 1px solid rgba(217, 178, 95, .2);
++}
++
++.bazi-seg-btn {
++  all: unset;
++  padding: 7px 10px;
++  border-radius: 7px;
++  text-align: center;
++  font-size: .82rem;
++  font-weight: 600;
++  color: #B4BDD0;
++  cursor: pointer;
++  transition: background .15s, color .15s;
++}
++.bazi-seg-btn:hover { color: #F5EFE0; }
++.bazi-seg-btn[aria-pressed="true"] {
++  background: linear-gradient(135deg, rgba(217, 178, 95, .28), rgba(217, 178, 95, .14));
++  color: #FFE7AC;
++  box-shadow: inset 0 0 0 1px rgba(217, 178, 95, .52);
++}
++.bazi-seg-btn:focus-visible { outline: 2px solid var(--bz-gold); outline-offset: 2px; }
++
++.bazi-date-row {
++  display: grid;
++  grid-template-columns: 1fr 1fr 1.35fr;
++  gap: 8px;
++}
++
++.bazi-time-row {
++  display: grid;
++  grid-template-columns: 1fr auto 1fr;
++  align-items: end;
++  gap: 8px;
++}
++
++.bazi-colon {
++  padding-bottom: 9px;
++  font-weight: 700;
++  color: var(--bz-gold);
++}
++
++.bazi-custom-place {
++  display: grid;
++  grid-template-columns: 1fr 1fr;
++  gap: 8px;
++  margin-top: 4px;
++}
++
++.bazi-sub-field {
++  min-width: 0;
++  display: flex;
++  flex-direction: column;
++  gap: 3px;
++  font-size: .7rem;
++  color: #9DA8BF;
++}
++
++.bazi-sub-field input,
++.bazi-select {
++  width: 100%;
++  height: 36px;
++  padding: 0 10px;
++  border-radius: 9px;
++  border: 1px solid rgba(217, 178, 95, .24);
++  background: rgba(13, 19, 36, .88);
++  color: #F4EFE3;
++  font: 500 .84rem/1 var(--mono);
++  outline: none;
++}
++.bazi-select {
++  font-family: var(--font);
++  cursor: pointer;
++}
++.bazi-sub-field input:focus,
++.bazi-select:focus {
++  border-color: var(--bz-gold);
++  box-shadow: 0 0 0 2px rgba(217, 178, 95, .18);
++}
++.bazi-sub-field input:disabled {
++  opacity: .42;
++  cursor: not-allowed;
++}
++
++.bazi-check {
++  display: inline-flex;
++  align-items: center;
++  gap: 7px;
++  font-size: .78rem;
++  color: #D7D2C4;
++  cursor: pointer;
++}
++.bazi-check input {
++  accent-color: var(--bz-gold);
++  width: 15px;
++  height: 15px;
++  cursor: pointer;
++}
++
++.bazi-error {
++  margin: 0;
++  padding: 8px 10px;
++  border-radius: 9px;
++  font-size: .78rem;
++  line-height: 1.4;
++  color: #FFB4AE;
++  background: rgba(224, 96, 90, .14);
++  border: 1px solid rgba(224, 96, 90, .42);
++}
++
++.bazi-submit {
++  all: unset;
++  margin-top: auto;
++  height: 42px;
++  border-radius: 11px;
++  display: grid;
++  place-items: center;
++  font-size: .9rem;
++  font-weight: 800;
++  letter-spacing: .02em;
++  color: #1D1405;
++  background: linear-gradient(135deg, #ECC97B 0%, #D9B25F 55%, #B98932 100%);
++  box-shadow: 0 8px 22px rgba(217, 178, 95, .28), inset 0 1px 0 rgba(255, 250, 224, .55);
++  cursor: pointer;
++  transition: transform .12s, filter .15s;
++}
++.bazi-submit:hover { filter: brightness(1.06); }
++.bazi-submit:active { transform: translateY(1px); }
++.bazi-submit:focus-visible { outline: 2px solid #FFF5D6; outline-offset: 2px; }
++
++/* Right pane */
++.bazi-right {
++  position: relative;
++  min-width: 0;
++  min-height: 0;
++  overflow-y: auto;
++  padding: 18px 20px 22px;
++  display: flex;
++  flex-direction: column;
++  gap: 14px;
++}
++
++.bazi-bagua-wrap {
++  position: relative;
++  flex: 1;
++  display: flex;
++  flex-direction: column;
++  justify-content: center;
++  gap: 14px;
++  min-height: 360px;
++}
++
++.bazi-bagua-svg {
++  position: absolute;
++  left: 50%;
++  top: 50%;
++  width: min(360px, 78%);
++  height: auto;
++  transform: translate(-50%, -50%);
++  pointer-events: none;
++  opacity: .55;
++}
++
++.bazi-caption {
++  position: relative;
++  z-index: 1;
++  text-align: center;
++  font-size: .84rem;
++  color: #DFCFA6;
++  margin: 0;
++}
++.bazi-subcaption {
++  display: block;
++  margin-top: 3px;
++  font-size: .74rem;
++  color: #9CA7BE;
++  font-family: var(--mono);
++}
++
++.bazi-pillars {
++  position: relative;
++  z-index: 1;
++  display: grid;
++  grid-template-columns: repeat(4, minmax(0, 1fr));
++  gap: 8px;
++}
++
++.bazi-pillar {
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  gap: 6px;
++  padding: 11px 6px 9px;
++  border-radius: 13px;
++  background: rgba(14, 20, 38, .82);
++  border: 1px solid rgba(217, 178, 95, .24);
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
++  text-align: center;
++}
++
++.bazi-pillar-pos {
++  font-size: .68rem;
++  font-weight: 800;
++  letter-spacing: .09em;
++  color: #B4A98C;
++}
++
++.bazi-god {
++  min-height: 18px;
++  font-size: .7rem;
++  font-weight: 600;
++  color: #B8C2D6;
++}
++.bazi-god--dm {
++  padding: 2px 8px;
++  border-radius: 999px;
++  font-size: .67rem;
++  font-weight: 800;
++  color: #FFE7AC;
++  background: rgba(217, 178, 95, .2);
++  border: 1px solid rgba(217, 178, 95, .52);
++}
++
++.bazi-glyph {
++  font-size: 1.24rem;
++  font-weight: 800;
++  line-height: 1.2;
++}
++.bazi-glyph--branch {
++  font-size: 1.14rem;
++  padding-top: 2px;
++}
++
++.bazi-unknown-q {
++  font-size: 1.7rem;
++  font-weight: 800;
++  color: var(--bz-gold);
++  margin: 14px 0 6px;
++}
++.bazi-unknown-note {
++  font-size: .72rem;
++  color: #9CA7BE;
++}
++
++.bazi-napam {
++  font-size: .62rem;
++  line-height: 1.25;
++  font-weight: 600;
++  color: #DFCFA6;
++  padding: 2px 5px;
++  border-radius: 6px;
++  background: rgba(217, 178, 95, .09);
++  max-width: 100%;
++}
++
++.bazi-hidden {
++  width: 100%;
++  margin-top: 4px;
++  padding-top: 6px;
++  border-top: 1px dashed rgba(255, 255, 255, .1);
++  display: flex;
++  flex-direction: column;
++  gap: 2px;
++  font-size: .69rem;
++  color: #A7B2C8;
++}
++.bazi-hidden-row {
++  display: flex;
++  justify-content: space-between;
++  gap: 4px;
++}
++
++/* Element color utility tokens */
++[data-el="Mộc"] { color: var(--bz-moc); }
++[data-el="Hỏa"] { color: var(--bz-hoa); }
++[data-el="Thổ"] { color: var(--bz-tho); }
++[data-el="Kim"] { color: var(--bz-kim); }
++[data-el="Thủy"] { color: var(--bz-thuy); }
++
++.bazi-meta {
++  font-size: .73rem;
++  line-height: 1.5;
++  color: #B4BED2;
++  display: flex;
++  flex-wrap: wrap;
++  gap: 4px 12px;
++}
++
++.bazi-warn {
++  margin: 0;
++  padding: 8px 11px;
++  border-radius: 9px;
++  font-size: .76rem;
++  line-height: 1.45;
++  color: #FFE4A3;
++  background: rgba(217, 178, 95, .12);
++  border: 1px solid rgba(217, 178, 95, .36);
++}
++
++.bazi-section-row {
++  display: grid;
++  grid-template-columns: 1fr auto;
++  gap: 12px;
++  align-items: start;
++}
++
++.bazi-bars {
++  display: flex;
++  flex-direction: column;
++  gap: 6px;
++}
++.bazi-bar-row {
++  display: grid;
++  grid-template-columns: 44px minmax(0, 1fr) 44px;
++  align-items: center;
++  gap: 8px;
++  font-size: .75rem;
++}
++.bazi-bar-track {
++  height: 8px;
++  border-radius: 999px;
++  background: rgba(255, 255, 255, .07);
++  overflow: hidden;
++}
++.bazi-bar-fill {
++  display: block;
++  height: 100%;
++  border-radius: 999px;
++}
++.bazi-bar-fill[data-el="Mộc"] { background: var(--bz-moc); }
++.bazi-bar-fill[data-el="Hỏa"] { background: var(--bz-hoa); }
++.bazi-bar-fill[data-el="Thổ"] { background: var(--bz-tho); }
++.bazi-bar-fill[data-el="Kim"] { background: var(--bz-kim); }
++.bazi-bar-fill[data-el="Thủy"] { background: var(--bz-thuy); }
++.bazi-bar-pct {
++  text-align: right;
++  font-family: var(--mono);
++  font-size: .72rem;
++  color: #D2DAE8;
++}
++
++.bazi-badges {
++  display: flex;
++  flex-direction: column;
++  align-items: flex-end;
++  gap: 6px;
++}
++.bazi-strength-badge {
++  padding: 6px 12px;
++  border-radius: 999px;
++  font-size: .78rem;
++  font-weight: 800;
++  color: #FFE7AC;
++  background: var(--bz-gold-soft);
++  border: 1px solid var(--bz-gold-line);
++}
++.bazi-missing-badge {
++  padding: 4px 10px;
++  border-radius: 999px;
++  font-size: .71rem;
++  color: #C7D0E1;
++  background: rgba(255, 255, 255, .06);
++  border: 1px solid rgba(255, 255, 255, .12);
++}
++
++.bazi-subhead {
++  margin: 0 0 6px;
++  font-size: .74rem;
++  font-weight: 700;
++  letter-spacing: .05em;
++  text-transform: uppercase;
++  color: var(--bz-gold);
++}
++
++.bazi-daivan {
++  display: grid;
++  grid-template-columns: repeat(8, minmax(70px, 1fr));
++  gap: 6px;
++  overflow-x: auto;
++  padding-bottom: 4px;
++}
++.bazi-dv-card {
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  gap: 3px;
++  padding: 8px 6px;
++  border-radius: 10px;
++  background: rgba(14, 20, 38, .75);
++  border: 1px solid rgba(255, 255, 255, .1);
++  font-size: .71rem;
++  text-align: center;
++}
++.bazi-dv-card.is-current {
++  border-color: var(--bz-gold);
++  background: rgba(217, 178, 95, .14);
++  box-shadow: 0 0 0 1px rgba(217, 178, 95, .28);
++}
++.bazi-dv-age { font-family: var(--mono); font-size: .68rem; color: #DFCFA6; }
++.bazi-dv-year { font-family: var(--mono); font-size: .66rem; color: #8E9BB4; }
++.bazi-dv-name { font-weight: 700; font-size: .78rem; }
++
++.bazi-reading {
++  display: flex;
++  flex-direction: column;
++  gap: 8px;
++  padding: 12px 14px;
++  border-radius: 12px;
++  background: rgba(11, 16, 30, .74);
++  border: 1px solid rgba(217, 178, 95, .18);
++  font-size: .81rem;
++  line-height: 1.56;
++  color: #E6EBF5;
++}
++.bazi-reading p { margin: 0; }
++.bazi-reading p:last-child { font-size: .74rem; color: #9DA8BF; font-style: italic; }
++
++@media (min-width: 1100px) {
++  .bazi-modal {
++    padding: 16px;
++    align-items: center;
++    justify-items: end;
++    background: linear-gradient(90deg, rgba(5, 8, 16, 0) 0%, rgba(5, 8, 16, 0) 40%, rgba(5, 8, 16, .22) 100%);
++  }
++  .bazi-card {
++    width: min(880px, calc(100vw - 540px));
++    height: min(640px, 90vh);
++    max-height: 90vh;
++  }
++}
++
++@media (min-width: 1100px) and (max-width: 1380px) {
++  .bazi-grid {
++    grid-template-columns: minmax(265px, 300px) minmax(0, 1fr);
++  }
++}
++
++@media (max-width: 1099px) {
++  .bazi-card {
++    width: min(880px, 100%);
++    height: auto;
++    max-height: 62vh;
++    overflow-y: auto;
++  }
++  .bazi-head {
++    position: sticky;
++    top: 0;
++    z-index: 2;
++    background: linear-gradient(180deg, #0D1325 0%, #0A0F1E 100%);
++  }
++  .bazi-left,
++  .bazi-right {
++    overflow-y: visible;
++  }
++}
++
++@media (max-width: 900px) {
++  .bazi-grid {
++    grid-template-columns: 1fr;
++  }
++  .bazi-left {
++    border-right: none;
++    border-bottom: 1px solid rgba(217, 178, 95, .18);
++  }
++  .bazi-section-row {
++    grid-template-columns: 1fr;
++  }
++  .bazi-badges {
++    flex-direction: row;
++    align-items: center;
++    flex-wrap: wrap;
++  }
++}
++
++@media (max-width: 720px) {
++  .bazi-modal {
++    padding: 8px 10px calc(138px + env(safe-area-inset-bottom, 0px));
++    background: linear-gradient(180deg, rgba(5, 8, 16, 0) 0%, rgba(5, 8, 16, 0) 32%, rgba(5, 8, 16, .22) 100%);
++  }
++  .bazi-card {
++    max-height: min(46vh, calc(100dvh - 280px));
++  }
++  .bazi-hide-phone {
++    display: none !important;
++  }
++}
++
++@media (max-width: 560px) {
++  .bazi-pillars {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++  }
++}
+diff --git a/tests/antigravity/bazi.test.mjs b/tests/antigravity/bazi.test.mjs
+new file mode 100644
+index 0000000..2a831b3
+--- /dev/null
++++ b/tests/antigravity/bazi.test.mjs
+@@ -0,0 +1,485 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++
++import {
++  jdn,
++  jdnToDate,
++  lunarToSolar,
++  newMoonJd,
++  solarTermTime,
++  solarToLunar,
++} from '../../src/shared/bazi/calendar.js';
++import { CUSTOM_PLACE_ID, PLACES, VN_PLACES, resolvePlace } from '../../src/shared/bazi/places.js';
++import { computeBazi, findCurrentDaiVan, napAmOf, thapThanOf } from '../../src/shared/bazi/pillars.js';
++import { quickReading } from '../../src/shared/bazi/reading.js';
++
++const sumElements = (elements) => Object.values(elements).reduce((a, b) => a + b, 0);
++
++test('1. 2000-01-01 12:00, Ha Noi, male matches reference four pillars (before Lap Xuan 2000)', () => {
++  const res = computeBazi({
++    calendar: 'solar',
++    day: 1,
++    month: 1,
++    year: 2000,
++    hour: 12,
++    minute: 0,
++    timeKnown: true,
++    gender: 'male',
++    place: 'Hà Nội',
++  });
++  assert.equal(res.pillars.year.name, 'Kỷ Mão');
++  assert.equal(res.pillars.month.name, 'Bính Tý');
++  assert.equal(res.pillars.day.name, 'Mậu Ngọ');
++  assert.equal(res.pillars.hour.name, 'Mậu Ngọ');
++});
++
++test('2. 1949-10-01 with time unknown produces day Giap Ty and no hour pillar', () => {
++  assert.equal((jdn(1949, 10, 1) + 49) % 60, 0);
++  const res = computeBazi({
++    calendar: 'solar',
++    day: 1,
++    month: 10,
++    year: 1949,
++    timeKnown: false,
++    gender: 'male',
++    place: 'Hà Nội',
++  });
++  assert.equal(res.pillars.day.name, 'Giáp Tý');
++  assert.equal(res.pillars.hour, null);
++  assert.equal(res.clockTime, null);
++  assert.equal(res.localSolarTime.hour, 12);
++});
++
++test('3 & 3b. 2026-11-28/29 23:00 day rollover checks (Ha Noi + zero-shift 105.0E UTC+7)', () => {
++  const hnLate = computeBazi({
++    calendar: 'solar',
++    day: 28,
++    month: 11,
++    year: 2026,
++    hour: 23,
++    minute: 57,
++    timeKnown: true,
++    gender: 'female',
++    place: 'Hà Nội',
++  });
++  assert.equal(hnLate.pillars.year.name, 'Bính Ngọ');
++  assert.equal(hnLate.pillars.month.name, 'Kỷ Hợi');
++  assert.equal(hnLate.pillars.day.name, 'Đinh Mùi');
++  assert.equal(hnLate.pillars.hour.name, 'Canh Tý');
++
++  const meridian = { id: CUSTOM_PLACE_ID, name: '105°E', longitude: 105.0, utcOffset: 7 };
++  const before23 = computeBazi({
++    calendar: 'solar',
++    day: 28,
++    month: 11,
++    year: 2026,
++    hour: 22,
++    minute: 59,
++    timeKnown: true,
++    gender: 'male',
++    place: meridian,
++  });
++  assert.equal(before23.pillars.day.name, 'Bính Ngọ');
++  assert.equal(before23.pillars.hour.name, 'Kỷ Hợi');
++
++  const at23 = computeBazi({
++    calendar: 'solar',
++    day: 28,
++    month: 11,
++    year: 2026,
++    hour: 23,
++    minute: 0,
++    timeKnown: true,
++    gender: 'male',
++    place: meridian,
++  });
++  assert.equal(at23.pillars.day.name, 'Đinh Mùi');
++  assert.equal(at23.pillars.hour.name, 'Canh Tý');
++
++  const afterMidnight = computeBazi({
++    calendar: 'solar',
++    day: 29,
++    month: 11,
++    year: 2026,
++    hour: 0,
++    minute: 30,
++    timeKnown: true,
++    gender: 'male',
++    place: meridian,
++  });
++  assert.equal(afterMidnight.pillars.day.name, 'Đinh Mùi');
++  assert.equal(afterMidnight.pillars.hour.name, 'Canh Tý');
++});
++
++test('4. Lap Xuan transition on 1984-02-03 vs 1984-02-05 switches Year and Month pillars', () => {
++  const afterLx = computeBazi({
++    calendar: 'solar',
++    day: 5,
++    month: 2,
++    year: 1984,
++    hour: 10,
++    minute: 0,
++    timeKnown: true,
++    gender: 'male',
++    place: 'Hà Nội',
++  });
++  assert.equal(afterLx.pillars.year.name, 'Giáp Tý');
++  assert.equal(afterLx.pillars.month.name, 'Bính Dần');
++
++  const beforeLx = computeBazi({
++    calendar: 'solar',
++    day: 3,
++    month: 2,
++    year: 1984,
++    hour: 10,
++    minute: 0,
++    timeKnown: true,
++    gender: 'male',
++    place: 'Hà Nội',
++  });
++  assert.equal(beforeLx.pillars.year.name, 'Quý Hợi');
++  assert.equal(beforeLx.pillars.month.name, 'Ất Sửu');
++
++  // nearTerm triggers within 30 minutes of Lap Xuan 1984
++  const lx1984 = solarTermTime(1984, 315);
++  const nearDate = new Date(lx1984 + 7 * 3600000 - 15 * 60000);
++  const nearRes = computeBazi({
++    calendar: 'solar',
++    day: nearDate.getUTCDate(),
++    month: nearDate.getUTCMonth() + 1,
++    year: nearDate.getUTCFullYear(),
++    hour: nearDate.getUTCHours(),
++    minute: nearDate.getUTCMinutes(),
++    timeKnown: true,
++    gender: 'male',
++    place: { id: CUSTOM_PLACE_ID, name: '105°E', longitude: 105.0, utcOffset: 7 },
++  });
++  assert.equal(nearRes.nearTerm, true);
++});
++
++test('5. Vietnamese lunar <-> solar conversions (including Tet 1985 UTC+7, impossible dates, and 200 random round-trips)', () => {
++  assert.deepEqual(lunarToSolar(1, 1, 2024, false), { year: 2024, month: 2, day: 10 });
++  assert.deepEqual(solarToLunar(10, 2, 2024), { day: 1, month: 1, year: 2024, leap: false });
++
++  assert.deepEqual(lunarToSolar(1, 1, 2025, false), { year: 2025, month: 1, day: 29 });
++  assert.deepEqual(solarToLunar(29, 1, 2025), { day: 1, month: 1, year: 2025, leap: false });
++
++  assert.deepEqual(lunarToSolar(1, 1, 2026, false), { year: 2026, month: 2, day: 17 });
++  assert.deepEqual(solarToLunar(17, 2, 2026), { day: 1, month: 1, year: 2026, leap: false });
++
++  // Vietnam Tet 1985 is 1985-01-21 (UTC+7 difference vs China's 1985-02-20)
++  assert.deepEqual(lunarToSolar(1, 1, 1985, false), { year: 1985, month: 1, day: 21 });
++  assert.deepEqual(solarToLunar(21, 1, 1985), { day: 1, month: 1, year: 1985, leap: false });
++
++  // 2025 has leap month 6, NOT leap month 5; 2024 has no leap month; Lunar Month 2 of 2025 (Feb 28 - Mar 28) has 29 days
++  assert.throws(() => lunarToSolar(1, 6, 2024, true), /không có tháng nhuận/);
++  assert.throws(() => lunarToSolar(1, 5, 2025, true), /không có tháng 5 nhuận/);
++  assert.throws(() => lunarToSolar(30, 2, 2025, false), /chỉ có 29 ngày/);
++  assert.doesNotThrow(() => lunarToSolar(1, 6, 2025, true));
++
++  // Deterministic LCG over 200 random dates from 1901 to 2099
++  let seed = 0x5f3759df;
++  const nextRand = () => {
++    seed = (seed * 1664525 + 1013904223) >>> 0;
++    return seed / 4294967296;
++  };
++  const startMs = Date.UTC(1901, 0, 1);
++  const endMs = Date.UTC(2099, 11, 31);
++  for (let i = 0; i < 200; i++) {
++    const dt = new Date(startMs + Math.floor(nextRand() * (endMs - startMs)));
++    const y = dt.getUTCFullYear();
++    const m = dt.getUTCMonth() + 1;
++    const d = dt.getUTCDate();
++    const lunar = solarToLunar(d, m, y);
++    const back = lunarToSolar(lunar.day, lunar.month, lunar.year, lunar.leap);
++    assert.deepEqual(back, { year: y, month: m, day: d });
++  }
++});
++
++test('6. Nap Am table matches classic pairs', () => {
++  assert.equal(napAmOf(0, 0), 'Hải Trung Kim');    // Giap Ty
++  assert.equal(napAmOf(2, 2), 'Lô Trung Hỏa');    // Binh Dan
++  assert.equal(napAmOf(6, 6), 'Lộ Bàng Thổ');     // Canh Ngo
++  assert.equal(napAmOf(8, 10), 'Đại Hải Thủy');   // Nham Tuat
++});
++
++test('7. Thap Than with Day Master Mau (4) matches standard relationships', () => {
++  assert.equal(thapThanOf(4, 0), 'Thất Sát');     // Giap
++  assert.equal(thapThanOf(4, 1), 'Chính Quan');   // At
++  assert.equal(thapThanOf(4, 6), 'Thực Thần');    // Canh
++  assert.equal(thapThanOf(4, 9), 'Chính Tài');    // Quy
++  assert.equal(thapThanOf(4, 4), 'Tỷ Kiên');
++  assert.equal(thapThanOf(4, 5), 'Kiếp Tài');
++  assert.equal(thapThanOf(4, 2), 'Thiên Ấn');
++  assert.equal(thapThanOf(4, 3), 'Chính Ấn');
++});
++
++test('8. Five-element percentages always sum to 100 (+-0.1) for known and unknown times', () => {
++  const known = computeBazi({
++    calendar: 'solar',
++    day: 15,
++    month: 8,
++    year: 1995,
++    hour: 9,
++    minute: 30,
++    timeKnown: true,
++    gender: 'female',
++    place: 'TP. Hồ Chí Minh',
++  });
++  assert.ok(Math.abs(sumElements(known.elements) - 100) <= 0.1);
++
++  const unknown = computeBazi({
++    calendar: 'lunar',
++    day: 10,
++    month: 3,
++    year: 1990,
++    timeKnown: false,
++    gender: 'male',
++    place: 'Đà Nẵng',
++  });
++  assert.ok(Math.abs(sumElements(unknown.elements) - 100) <= 0.1);
++});
++
++test('9. Dai Van direction follows year polarity and gender, with 8 pillars and valid start age', () => {
++  // 1984 is Giap Ty (Yang Giap)
++  const male = computeBazi({
++    calendar: 'solar',
++    day: 5,
++    month: 2,
++    year: 1984,
++    hour: 10,
++    minute: 0,
++    timeKnown: true,
++    gender: 'male',
++    place: 'Hà Nội',
++  });
++  assert.equal(male.daiVan.forward, true);
++  assert.equal(male.daiVan.direction, 'Thuận');
++  assert.equal(male.daiVan.pillars.length, 8);
++  assert.ok(male.daiVan.startAgeYears >= 0 && male.daiVan.startAgeYears <= 10);
++  assert.equal(male.daiVan.pillars[0].name, 'Đinh Mão');
++
++  const female = computeBazi({
++    calendar: 'solar',
++    day: 5,
++    month: 2,
++    year: 1984,
++    hour: 10,
++    minute: 0,
++    timeKnown: true,
++    gender: 'female',
++    place: 'Hà Nội',
++  });
++  assert.equal(female.daiVan.forward, false);
++  assert.equal(female.daiVan.direction, 'Nghịch');
++  assert.equal(female.daiVan.pillars.length, 8);
++  assert.ok(female.daiVan.startAgeYears >= 0 && female.daiVan.startAgeYears <= 10);
++  assert.equal(female.daiVan.pillars[0].name, 'Ất Sửu');
++});
++
++test('10. Longitude correction across boundary changes hour/day pillars and custom UTC meridian works', () => {
++  // 22:50 UTC+7: Ca Mau (105.2E -> 22:50 Hoi/same day) vs 110E UTC+7 (+20 min -> 23:10 Ty/next day)
++  const cmNight = computeBazi({
++    calendar: 'solar',
++    day: 28,
++    month: 11,
++    year: 2026,
++    hour: 22,
++    minute: 50,
++    timeKnown: true,
++    gender: 'male',
++    place: 'Cà Mau',
++  });
++  const eastNight = computeBazi({
++    calendar: 'solar',
++    day: 28,
++    month: 11,
++    year: 2026,
++    hour: 22,
++    minute: 50,
++    timeKnown: true,
++    gender: 'male',
++    place: { id: CUSTOM_PLACE_ID, name: 'Ngoài VN 110°E', longitude: 110.0, utcOffset: 7 },
++  });
++  assert.equal(cmNight.pillars.hour.branch, 'Hợi');
++  assert.equal(eastNight.pillars.hour.branch, 'Tý');
++  assert.notEqual(cmNight.pillars.day.name, eastNight.pillars.day.name);
++
++  // 00:30 in Ca Mau (UTC+7 -> 00:30 Ty) vs manual 110E at UTC+6 (+80 min -> 01:50 Suu)
++  const cmMorning = computeBazi({
++    calendar: 'solar',
++    day: 1,
++    month: 5,
++    year: 2025,
++    hour: 0,
++    minute: 30,
++    timeKnown: true,
++    gender: 'female',
++    place: 'Cà Mau',
++  });
++  const eastMorning = computeBazi({
++    calendar: 'solar',
++    day: 1,
++    month: 5,
++    year: 2025,
++    hour: 0,
++    minute: 30,
++    timeKnown: true,
++    gender: 'female',
++    place: { id: CUSTOM_PLACE_ID, name: '110°E UTC+6', longitude: 110.0, utcOffset: 6 },
++  });
++  assert.equal(cmMorning.pillars.hour.branch, 'Tý');
++  assert.equal(eastMorning.pillars.hour.branch, 'Sửu');
++});
++
++test('11. Places list contains all 63 VN provinces/cities with Ha Noi and TP.HCM first, plus reading text output', () => {
++  assert.equal(VN_PLACES.length, 63);
++  assert.equal(VN_PLACES[0].name, 'Hà Nội');
++  assert.equal(VN_PLACES[1].name, 'TP. Hồ Chí Minh');
++  assert.equal(PLACES.length, 64);
++  assert.equal(PLACES[63].id, CUSTOM_PLACE_ID);
++  assert.equal(resolvePlace('Cà Mau').longitude, 105.2);
++
++  const sample = computeBazi({
++    calendar: 'lunar',
++    day: 1,
++    month: 1,
++    year: 2024,
++    hour: 8,
++    minute: 15,
++    timeKnown: true,
++    gender: 'female',
++    place: 'TP. Hồ Chí Minh',
++  });
++  const text = quickReading(sample, new Date('2026-06-01T12:00:00Z'));
++  const paragraphs = text.split(/\n\n+/);
++  assert.ok(paragraphs.length >= 3 && paragraphs.length <= 5);
++  assert.equal(text.endsWith('Chỉ mang tính tham khảo, giải trí.'), true);
++});
++
++test('12. (Q1) newMoonJd within 5 min of reference UTC instants, 9 leap months, 3 non-leap years, and 3 Tet dates', () => {
++  const jdToMs = (jd) => (jd - 2440587.5) * 86400000;
++  for (const [k, expectedUtcMs, label] of [
++    [0, Date.UTC(1900, 0, 1, 13, 52, 0), '1900-01-01'],
++    [1237, Date.UTC(2000, 0, 6, 18, 14, 0), '2000-01-06'],
++    [1537, Date.UTC(2024, 3, 8, 18, 21, 0), '2024-04-08'],
++  ]) {
++    const diffMs = Math.abs(jdToMs(newMoonJd(k)) - expectedUtcMs);
++    assert.ok(diffMs <= 5 * 60000, `newMoonJd(${k}) [${label}] off by ${(diffMs / 60000).toFixed(2)} min`);
++  }
++
++  for (const [year, month] of [
++    [1985, 2], [2012, 4], [2014, 9], [2017, 6], [2020, 4],
++    [2023, 2], [2025, 6], [2028, 5], [2033, 11],
++  ]) {
++    const solar = lunarToSolar(15, month, year, true);
++    assert.deepEqual(solarToLunar(solar.day, solar.month, solar.year), { day: 15, month, year, leap: true });
++  }
++
++  for (const year of [1984, 2024, 2026]) {
++    for (let month = 1; month <= 12; month++) {
++      assert.throws(() => lunarToSolar(1, month, year, true));
++    }
++  }
++
++  for (const [year, month, day] of [[1968, 1, 29], [2007, 2, 17], [2030, 2, 2]]) {
++    assert.deepEqual(solarToLunar(day, month, year), { day: 1, month: 1, year, leap: false });
++    assert.deepEqual(lunarToSolar(1, 1, year, false), { year, month, day });
++  }
++});
++
++test('13. (Q2) solarToLunar 1900-02-01..2100-11-30 continuous days 1..30 and exact round-trip (incl. 2054-05-07 & 2062-04-09)', () => {
++  for (const [y, m, d] of [[2054, 5, 7], [2062, 4, 9]]) {
++    const lunar = solarToLunar(d, m, y);
++    assert.ok(lunar.day >= 1 && lunar.day <= 30, `${y}-${m}-${d} produced invalid day ${lunar.day}`);
++    assert.deepEqual(lunarToSolar(lunar.day, lunar.month, lunar.year, lunar.leap), { year: y, month: m, day: d });
++  }
++
++  const startJd = jdn(1900, 2, 1);
++  const endJd = jdn(2100, 11, 30);
++  let prev = null;
++  for (let jd = startJd; jd <= endJd; jd++) {
++    const { year, month, day } = jdnToDate(jd);
++    const lunar = solarToLunar(day, month, year);
++    assert.ok(lunar.day >= 1 && lunar.day <= 30, `${year}-${month}-${day} invalid lunar day ${lunar.day}`);
++    assert.ok(lunar.month >= 1 && lunar.month <= 12, `${year}-${month}-${day} invalid lunar month ${lunar.month}`);
++    const back = lunarToSolar(lunar.day, lunar.month, lunar.year, lunar.leap);
++    assert.deepEqual(back, { year, month, day });
++    if (prev) {
++      const sameMonthNext =
++        lunar.day === prev.day + 1 &&
++        lunar.month === prev.month &&
++        lunar.year === prev.year &&
++        lunar.leap === prev.leap;
++      const rolledMonth = lunar.day === 1 && (prev.day === 29 || prev.day === 30);
++      assert.ok(sameMonthNext || rolledMonth, `Discontinuity at ${year}-${month}-${day}`);
++    }
++    prev = lunar;
++  }
++});
++
++test('14. (Q3) Dai Van tracks exact startDate boundaries for 1990-11-20 10:00 Ha Noi male and quickReading', () => {
++  const res = computeBazi({
++    calendar: 'solar',
++    day: 20,
++    month: 11,
++    year: 1990,
++    hour: 10,
++    minute: 0,
++    timeKnown: true,
++    gender: 'male',
++    place: 'Hà Nội',
++  });
++  const firstDv = res.daiVan.pillars[0];
++  assert.equal(firstDv.startYear, 1996);
++  assert.equal(firstDv.startDate.year, 1996);
++
++  const vnNoon = (d, addDays = 0) => new Date(Date.UTC(d.year, d.month - 1, d.day + addDays, 5, 0, 0));
++  const beforeFirst = vnNoon(firstDv.startDate, -1);
++  assert.equal(findCurrentDaiVan(res, beforeFirst), null);
++  assert.match(quickReading(res, beforeFirst), /chưa bước vào đại vận đầu tiên/);
++
++  const onFirst = vnNoon(firstDv.startDate, 0);
++  assert.equal(findCurrentDaiVan(res, onFirst), firstDv);
++  assert.match(quickReading(res, onFirst), new RegExp(`đang ở đại vận ${firstDv.name}`));
++
++  const fourthDv = res.daiVan.pillars[3];
++  assert.equal(findCurrentDaiVan(res, vnNoon(fourthDv.startDate, -1)), res.daiVan.pillars[2]);
++  assert.equal(findCurrentDaiVan(res, vnNoon(fourthDv.startDate, 0)), fourthDv);
++});
++
++test('15. (Q4) timeKnown=false ignores longitude shift even for large western offsets', () => {
++  const res = computeBazi({
++    calendar: 'solar',
++    day: 1,
++    month: 10,
++    year: 1949,
++    timeKnown: false,
++    gender: 'male',
++    place: { id: CUSTOM_PLACE_ID, name: 'Far West -120°', longitude: -120, utcOffset: 7 },
++  });
++  assert.equal(res.pillars.day.name, 'Giáp Tý');
++  assert.equal(res.pillars.hour, null);
++  assert.deepEqual(res.localSolarTime, { year: 1949, month: 10, day: 1, hour: 12, minute: 0 });
++});
++
++test('16. (Q5) resolvePlace rejects blank, whitespace, null, undefined, and boolean custom coordinates', () => {
++  for (const bad of [
++    {},
++    { id: CUSTOM_PLACE_ID },
++    { id: CUSTOM_PLACE_ID, longitude: '' },
++    { id: CUSTOM_PLACE_ID, longitude: '   ' },
++    { id: CUSTOM_PLACE_ID, longitude: null },
++    { id: CUSTOM_PLACE_ID, longitude: undefined },
++    { id: CUSTOM_PLACE_ID, longitude: true },
++    { id: CUSTOM_PLACE_ID, longitude: 105, utcOffset: '' },
++    { id: CUSTOM_PLACE_ID, longitude: 105, utcOffset: '  ' },
++    { id: CUSTOM_PLACE_ID, longitude: 105, utcOffset: null },
++  ]) {
++    assert.throws(() => resolvePlace(bad), RangeError);
++  }
++  assert.equal(resolvePlace({ id: CUSTOM_PLACE_ID, longitude: 110 }).utcOffset, 7);
++  const ny = resolvePlace({ id: CUSTOM_PLACE_ID, longitude: -74.0, utcOffset: -5 });
++  assert.equal(ny.longitude, -74);
++  assert.equal(ny.utcOffset, -5);
++});
+diff --git a/tests/antigravity/character-studio.test.mjs b/tests/antigravity/character-studio.test.mjs
+index 44cabbb..e13688e 100644
+--- a/tests/antigravity/character-studio.test.mjs
++++ b/tests/antigravity/character-studio.test.mjs
+@@ -369,72 +369,116 @@ test('10. (T5) OUTFITS_BY_GENDER and HAIR_BY_GENDER entries are subsets of OUTFI
+   });
+ });
+ 
+-test('11. (T5/N1/N5) skirts and dresses drape over seated lap without clipping or hanging below seat, and wrap past hips on walk', async () => {
++test('11. (T5/V1/W1/W2) skirts and dresses toggle cleanly to knee-length seated geometry with front & overhead lap rays hitting P.skirtSit', async () => {
+   await withCanvasDocument(async () => {
+     const THREE = await import('three');
+     const { makeChibi, chibiPose, applyChibiPose, disposeChibi } = await import('../../src/office/people/chibi-rig.js');
++    const isShown = (o) => {
++      for (let cur = o; cur; cur = cur.parent) if (!cur.visible) return false;
++      return true;
++    };
++    const isDescendant = (o, rootObj) => {
++      for (let cur = o; cur; cur = cur.parent) if (cur === rootObj) return true;
++      return false;
++    };
++    const raycaster = new THREE.Raycaster();
++    raycaster.camera = new THREE.PerspectiveCamera();
+     const v = new THREE.Vector3();
++
+     for (const cfg of [
+-      { look: 'pixar', gender: 'female', outfit: 'blouse', bottom: 'skirt', name: 'sk1' },
+-      { look: 'pixar', gender: 'female', outfit: 'blouse', bottom: 'pleated', name: 'sk2' },
+-      { look: 'pixar', gender: 'female', outfit: 'blouse', bottom: 'pencil', name: 'sk3' },
+-      { look: 'pixar', gender: 'female', outfit: 'dress', bottom: 'skirt', pants: '#1B1B1F', name: 'sk4' },
+-      { look: 'toy', gender: 'female', outfit: 'blouse', bottom: 'skirt', name: 'sk5' },
+-      { look: 'toy', gender: 'female', outfit: 'blouse', bottom: 'pencil', name: 'sk6' },
+-      { look: 'toy', gender: 'female', outfit: 'dress', bottom: 'pants', name: 'sk7' },
++      { look: 'pixar', gender: 'female', outfit: 'blouse', bottom: 'skirt', name: 'sk-p-a' },
++      { look: 'pixar', gender: 'female', outfit: 'blouse', bottom: 'pleated', name: 'sk-p-pl' },
++      { look: 'pixar', gender: 'female', outfit: 'blouse', bottom: 'pencil', name: 'sk-p-pe' },
++      { look: 'pixar', gender: 'female', outfit: 'dress', bottom: 'skirt', pants: '#1B1B1F', name: 'sk-p-dr' },
++      { look: 'toy', gender: 'female', outfit: 'blouse', bottom: 'skirt', name: 'sk-t-a' },
++      { look: 'toy', gender: 'female', outfit: 'blouse', bottom: 'pleated', name: 'sk-t-pl' },
++      { look: 'toy', gender: 'female', outfit: 'blouse', bottom: 'pencil', name: 'sk-t-pe' },
++      { look: 'toy', gender: 'female', outfit: 'dress', bottom: 'pants', name: 'sk-t-dr' },
+     ]) {
+       const { root, P } = makeChibi(cfg);
+       try {
+         assert.ok(P.skirtFront && P.skirtBack && P.skirtFront !== P.skirtBack);
+-        for (const animName of ['type', 'read']) {
+-          const sitPose = chibiPose(P, animName, 0, { sit: true });
+-          applyChibiPose(P, sitPose, 1);
+-          root.updateMatrixWorld(true);
+-
+-          const frontWorldX = P.spine.rotation.x + P.skirtFront.rotation.x;
+-          const backWorldX = P.spine.rotation.x + P.skirtBack.rotation.x;
+-          assert.ok(frontWorldX < -0.6 && frontWorldX > -Math.PI / 2, `${cfg.name}/${animName} front pitch ${frontWorldX.toFixed(3)} out of lap range`);
+-          assert.ok(backWorldX > 0.4 && backWorldX < 1.0, `${cfg.name}/${animName} back pitch ${backWorldX.toFixed(3)} should tuck back`);
+-
+-          const fMesh = P.skirtFront.children[0];
+-          const fPos = fMesh.geometry.attributes.position;
+-          let maxFrontHemY = -Infinity;
+-          let minFrontWaistY = Infinity;
+-          let frontWrapsPastSide = false;
+-          for (let i = 0; i < fPos.count; i++) {
+-            const lx = fPos.getX(i);
+-            const ly = fPos.getY(i);
+-            const lz = fPos.getZ(i);
+-            if (lz < -0.01) frontWrapsPastSide = true;
+-            v.fromBufferAttribute(fPos, i).applyMatrix4(fMesh.matrixWorld);
+-            if (Math.abs(lx) < 0.06 && lz > 0.05 && Math.abs(ly) < 0.01) minFrontWaistY = Math.min(minFrontWaistY, v.y);
+-            if (Math.abs(lx) < 0.12 && lz > 0.1 && ly < -0.05) maxFrontHemY = Math.max(maxFrontHemY, v.y);
+-          }
+-          assert.equal(frontWrapsPastSide, true, `${cfg.name} front skirt panel should wrap past side seam`);
+-          const thighTopY = P.D.hipY + P.D.legR - 0.015;
+-          assert.ok(maxFrontHemY >= thighTopY, `${cfg.name}/${animName} front hem ${maxFrontHemY.toFixed(3)} clips thigh top ${thighTopY.toFixed(3)}`);
+-          assert.ok(maxFrontHemY <= minFrontWaistY + 0.01, `${cfg.name}/${animName} front hem ${maxFrontHemY.toFixed(3)} tilted above waist ${minFrontWaistY.toFixed(3)}`);
+-
+-          const bMesh = P.skirtBack.children[0];
+-          const bPos = bMesh.geometry.attributes.position;
+-          let minBackY = Infinity;
+-          let backWrapsPastSide = false;
+-          for (let i = 0; i < bPos.count; i++) {
+-            if (bPos.getZ(i) > 0.01) backWrapsPastSide = true;
+-            v.fromBufferAttribute(bPos, i).applyMatrix4(bMesh.matrixWorld);
+-            minBackY = Math.min(minBackY, v.y);
+-          }
+-          assert.equal(backWrapsPastSide, true, `${cfg.name} back skirt panel should wrap past side seam`);
+-          const seatTopY = P.D.hipY - P.D.legR;
+-          assert.ok(minBackY >= seatTopY - 0.002, `${cfg.name}/${animName} back skirt ${minBackY.toFixed(3)} hangs below seat ${seatTopY.toFixed(3)}`);
+-        }
++        assert.ok(P.skirtSit?.length >= 4 && P.skirtBridge && P.skirtMat, `${cfg.name} missing seated skirt parts`);
+ 
++        // Stand / walk: hinged panels and peplum visible, seated skirt pieces hidden
+         const walkPose = chibiPose(P, 'walk', Math.PI / 18, { sit: false });
+         applyChibiPose(P, walkPose, 1);
++        assert.equal(P.skirtFront.visible, true, `${cfg.name} standing front panel should be visible`);
++        assert.equal(P.skirtBack.visible, true, `${cfg.name} standing back panel should be visible`);
++        assert.equal(P.skirtSit.every((m) => !m.visible), true, `${cfg.name} seated skirt must be hidden when standing/walking`);
++        if (P.peplums) assert.equal(P.peplums.every((m) => m.visible), true, `${cfg.name} peplum must show when standing/walking`);
+         const walkMax = cfg.bottom === 'pencil' && cfg.outfit !== 'dress' ? 0.26 : 0.36;
+         assert.ok(Math.abs(P.skirtFront.rotation.x) <= walkMax * 0.56, `${cfg.name} walk front swing too wide`);
+         assert.ok(Math.abs(P.skirtBack.rotation.x) <= walkMax * 0.56, `${cfg.name} walk back swing too wide`);
+ 
++        // Seated after 60 pose steps of 'type' with sit:true (plus 'read' pose check)
++        for (const [animName, steps, dt] of [['type', 60, 1 / 60], ['read', 1, 1]]) {
++          const sitPose = chibiPose(P, animName, 0, { sit: true });
++          for (let step = 0; step < steps; step++) applyChibiPose(P, sitPose, dt);
++          root.updateMatrixWorld(true);
++          assert.equal(P.skirtFront.visible, false, `${cfg.name}/${animName} hinged front panel must hide when seated`);
++          assert.equal(P.skirtBack.visible, false, `${cfg.name}/${animName} hinged back panel must hide when seated`);
++          assert.equal(P.skirtSit.every((m) => m.visible), true, `${cfg.name}/${animName} seated skirt parts must show`);
++          if (P.peplums) assert.equal(P.peplums.every((m) => !m.visible), true, `${cfg.name}/${animName} peplum must hide while seated`);
++
++          const seatTopY = P.D.hipY - P.D.legR;
++          let minSitY = Infinity;
++          for (const m of P.skirtSit) {
++            const pos = m.geometry.attributes.position;
++            for (let i = 0; i < pos.count; i++) {
++              v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
++              minSitY = Math.min(minSitY, v.y);
++            }
++          }
++          assert.ok(minSitY >= seatTopY - 0.012, `${cfg.name}/${animName} seated skirt drops too low (${minSitY.toFixed(3)} vs ${seatTopY.toFixed(3)})`);
++
++          // Seated, every cut (including 'skirt') reaches the knee
++          const sleeveMesh = P.skirtSit.find((m) => m.parent === P.legL.hip);
++          assert.ok(sleeveMesh, `${cfg.name} missing left thigh sleeve`);
++          let maxReach = 0;
++          const slPos = sleeveMesh.geometry.attributes.position;
++          for (let i = 0; i < slPos.count; i++) maxReach = Math.max(maxReach, -slPos.getY(i));
++          assert.ok(maxReach >= P.D.thigh * 0.98, `${cfg.name} seated sleeve should reach knee (${maxReach.toFixed(3)})`);
++
++          const ignoreArmHead = (o) => isDescendant(o, P.head) || isDescendant(o, P.armL.sh) || isDescendant(o, P.armR.sh);
++          // the pixar belly overhangs the lap, 10+ cm above the hip: not the lap. Blouse fabric at lap height still counts.
++          const belly = (h) => isDescendant(h.object, P.spine) && h.point.y > P.D.hipY + 0.1;
++          const firstHit = (origin, dir, skipArmHead = false, skipBelly = false) => {
++            raycaster.set(origin, dir);
++            const hits = raycaster.intersectObject(root, true).filter(
++              (h) => h.object.isMesh && h.object !== P.shadow && isShown(h.object) && (!skipArmHead || !ignoreArmHead(h.object)) && (!skipBelly || !belly(h)),
++            );
++            return hits[0] || null;
++          };
++
++          // Front rays: all three dy at x = 0; top-lap dy = 0.06 at x in {-0.04, 0.04}
++          for (const [x, dys] of [
++            [0, [0.06, 0, -0.06]],
++            [-0.04, [0.06]],
++            [0.04, [0.06]],
++          ]) {
++            for (const dy of dys) {
++              const origin = new THREE.Vector3(x, P.D.hipY + dy + 0.25, 3);
++              const dir = new THREE.Vector3(x, P.D.hipY + dy, 0.15).sub(origin).normalize();
++              const hit = firstHit(origin, dir, x !== 0);
++              assert.ok(hit, `${cfg.name}/${animName} front ray missed at x=${x}, dy=${dy}`);
++              assert.equal(P.skirtSit.includes(hit.object), true, `${cfg.name}/${animName} front ray at x=${x}, dy=${dy} hit non-skirt mesh first`);
++              assert.equal(hit.object.material, P.skirtMat, `${cfg.name}/${animName} front ray at x=${x}, dy=${dy} did not hit skirt material`);
++            }
++          }
++
++          // Straight-down rays over the lap (cast from y = hipY + 0.16, ignoring arms/hands/head/hair)
++          const downDir = new THREE.Vector3(0, -1, 0);
++          for (const z of [0.08, 0.16, (0.24 * P.D.thigh) / 0.24]) {
++            for (const x of [-P.D.hipX, 0, P.D.hipX]) {
++              const hit = firstHit(new THREE.Vector3(x, P.D.hipY + 0.16, z), downDir, true, true);
++              assert.ok(hit, `${cfg.name}/${animName} top-down lap ray missed at x=${x.toFixed(3)}, z=${z.toFixed(3)}`);
++              assert.equal(P.skirtSit.includes(hit.object), true, `${cfg.name}/${animName} top-down ray at x=${x.toFixed(3)}, z=${z.toFixed(3)} hit non-skirt mesh`);
++              assert.equal(hit.object.material, P.skirtMat, `${cfg.name}/${animName} top-down ray did not hit skirt material`);
++            }
++          }
++        }
++
+         const phPose = chibiPose(P, 'phone', 0, { sit: false });
+         applyChibiPose(P, phPose, 1);
+         assert.equal(P.held.phone.visible, true);
+@@ -645,9 +689,9 @@ test('14. (N2/N3/N4) peplum clears skirt without spikes, polka dots match sparse
+   });
+ });
+ 
+-test('15. (R2) skillById, savePreset valid/unknown skill handling, and strict parseStore/cleanCfg separation', () => {
++test('15. (R2/B3) skillById, savePreset valid/unknown skill handling, and strict parseStore/cleanCfg separation', () => {
+   assert.equal(SKILLS.length, 1);
+-  assert.deepEqual(skillById('bazi'), { id: 'bazi', name: 'Coi bát tự', icon: 'sparkle', status: 'planned' });
++  assert.deepEqual(skillById('bazi'), { id: 'bazi', name: 'Coi bát tự', icon: 'sparkle', status: 'ready' });
+   assert.equal(skillById('unknown'), null);
+   assert.equal(skillById(''), null);
+   assert.equal(skillById(null), null);
+@@ -740,3 +784,119 @@ test('17. (S1/S2/S3) Secretary is always present on PRO except replay, strolls f
+   assert.match(secSrc, /m\s*>=\s*COFFEE_FROM\s*&&\s*m\s*<\s*COFFEE_TO/);
+   assert.match(secSrc, /!coffeeHours\(\)\s*\|\|\s*!director\s*\|\|\s*director\.offstage/);
+ });
++
++test('18. (V2/V3/W3) pixar long straight fringe sits cleanly across forehead behind glasses, and long back hair blends flush at ear height while covering toy nape', async () => {
++  await withCanvasDocument(async () => {
++    const THREE = await import('three');
++    const { makeChibi, disposeChibi } = await import('../../src/office/people/chibi-rig.js');
++
++    const pxRig = makeChibi({
++      look: 'pixar',
++      gender: 'female',
++      outfit: 'blouse',
++      style: 'long',
++      hair: '#C45A28',
++      acc: 'glasses',
++      name: 'v2-fringe',
++    });
++    try {
++      const { D } = pxRig.P;
++      const R = D.R;
++      const pxHr = R * 1.12;
++      const hairTarget = new THREE.Color('#C45A28');
++      const isHairRgb = (r, g, b) =>
++        Math.abs(r - hairTarget.r) < 0.015 &&
++        Math.abs(g - hairTarget.g) < 0.015 &&
++        Math.abs(b - hairTarget.b) < 0.015;
++      const surf = (x, y) => {
++        const t = y / (R * D.sy);
++        const lo = Math.max(0, -t);
++        const shapeX = 1 + 0.06 * Math.sin(Math.PI * Math.min(1, lo * 1.4)) - 0.2 * lo ** 3;
++        const shapeZ = 1 + 0.06 * Math.sin(Math.PI * Math.max(0, -t));
++        return R * D.sz * shapeZ * Math.sqrt(Math.max(0, 1 - (x / (R * D.sx * shapeX)) ** 2 - t ** 2));
++      };
++      const rimZ = surf(R * 0.35, -R * 0.06) + R * 0.09;
++
++      let fringeCount = 0;
++      const bins = Array.from({ length: 5 }, () => Infinity); // [-0.55R .. +0.55R]
++      for (const m of pxRig.P.head.children) {
++        if (!m.isMesh || !m.visible) continue;
++        const pos = m.geometry?.attributes?.position;
++        if (!pos) continue;
++        const col = m.geometry.attributes.color;
++        const solidHair = !m.material?.vertexColors && m.material?.color && isHairRgb(m.material.color.r, m.material.color.g, m.material.color.b);
++        for (let i = 0; i < pos.count; i++) {
++          if (!solidHair && (!col || !isHairRgb(col.getX(i), col.getY(i), col.getZ(i)))) continue;
++          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
++          if (Math.abs(x) <= R * 0.58 && y >= R * 0.14 && y <= R * 0.26 && z > R * 0.55) {
++            fringeCount++;
++            assert.ok(y >= R * 0.172, `fringe vertex dips too low onto eyes (${(y / R).toFixed(3)} R)`);
++            const sZ = surf(x, y);
++            assert.ok(z >= sZ + R * 0.008, `fringe vertex clips forehead skin (${(z - sZ).toFixed(4)})`);
++            assert.ok(z < rimZ, `fringe protrudes past glasses rimZ (${z.toFixed(4)} >= ${rimZ.toFixed(4)})`);
++            const bi = Math.min(4, Math.max(0, Math.floor(((x / (R * 0.55) + 1) * 0.5) * 5)));
++            bins[bi] = Math.min(bins[bi], y);
++          }
++        }
++      }
++      assert.ok(fringeCount > 50, 'expected forehead fringe vertices on pixar long hair');
++      for (const minY of bins) {
++        assert.ok(minY >= R * 0.175 && minY <= R * 0.22, `missing or misaligned fringe bin minY=${(minY / R).toFixed(3)} R`);
++      }
++
++      // W3: pixar long backHair blends flush into shell at ear height (no protruding horizontal slab)
++      let pxMaxTopY = -Infinity;
++      for (const m of pxRig.P.backHair.children) {
++        const pos = m.isMesh && m.geometry?.attributes?.position;
++        if (!pos) continue;
++        for (let i = 0; i < pos.count; i++) {
++          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
++          pxMaxTopY = Math.max(pxMaxTopY, y);
++          if (y >= 0 && y <= R * 0.25) {
++            assert.ok(Math.abs(x) <= pxHr * D.sx * 1.01, `pixar ear-height hair x sticks out past shell (${Math.abs(x).toFixed(3)})`);
++            assert.ok(-z <= pxHr * D.sz + R * 0.045, `pixar ear-height hair z forms protruding slab (${(-z).toFixed(3)})`);
++          }
++        }
++      }
++      assert.ok(pxMaxTopY >= R * 0.18, 'pixar backHair top should tuck inside upper shell');
++    } finally {
++      disposeChibi(pxRig.P);
++    }
++
++    const toyRig = makeChibi({
++      look: 'toy',
++      gender: 'female',
++      outfit: 'blouse',
++      style: 'long',
++      hair: '#C45A28',
++      name: 'v3-toy-back',
++    });
++    try {
++      const { D } = toyRig.P;
++      const R = D.R;
++      const toyHr = R * 1.1;
++      let lowerSkullMaxX = 0;
++      let napeMaxX = 0;
++      let toyMaxTopY = -Infinity;
++      for (const m of toyRig.P.backHair.children) {
++        const pos = m.isMesh && m.geometry?.attributes?.position;
++        if (!pos) continue;
++        for (let i = 0; i < pos.count; i++) {
++          const x = pos.getX(i), ax = Math.abs(x), y = pos.getY(i), z = pos.getZ(i);
++          toyMaxTopY = Math.max(toyMaxTopY, y);
++          if (y >= 0 && y <= R * 0.25) {
++            assert.ok(ax <= toyHr * D.sx * 1.01, `toy ear-height hair x sticks out past shell (${ax.toFixed(3)})`);
++            assert.ok(-z <= toyHr * D.sz + R * 0.045, `toy ear-height hair z forms protruding slab (${(-z).toFixed(3)})`);
++          }
++          if (y >= -R * D.sy * 0.85 && y <= -R * D.sy * 0.55) lowerSkullMaxX = Math.max(lowerSkullMaxX, ax);
++          if (y >= -R * D.sy * 1.08 && y < -R * D.sy * 0.85) napeMaxX = Math.max(napeMaxX, ax);
++        }
++      }
++      assert.ok(toyMaxTopY >= R * 0.18, 'toy backHair top should tuck inside upper shell');
++      assert.ok(lowerSkullMaxX >= R * D.sx * 0.72, `toy long lower back hair too narrow (${lowerSkullMaxX.toFixed(3)})`);
++      assert.ok(napeMaxX >= R * 0.52, `toy long nape width too narrow (${napeMaxX.toFixed(3)})`);
++    } finally {
++      disposeChibi(toyRig.P);
++    }
++  });
++});

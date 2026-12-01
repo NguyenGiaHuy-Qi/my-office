@@ -65,6 +65,7 @@ import * as peopleAccountant from './people/accountant.js';
 import * as peopleRounds from './people/rounds.js';
 import * as peopleGuard from './people/guard.js';
 import * as peopleHr from './people/hr.js';
+import * as peopleSecretary from './people/secretary.js';
 import * as peopleFoosball from './people/foosball.js';
 import * as peopleGaming from './people/gaming.js';
 import * as peopleBilliards from './people/billiards.js';
@@ -98,6 +99,11 @@ import * as uiOrchestrationView from './ui/orchestration-view.js';
 import * as uiAutonomousView from './ui/autonomous-view.js';
 import * as uiReliabilityView from './ui/reliability-view.js';
 import * as uiAntigravityView from './ui/antigravity-view.js';
+import * as uiDevView from './ui/dev-view.js';
+import * as uiStudioView from './ui/studio-view.js';
+import * as uiDrawerSwitch from './ui/drawer-switch.js';
+import * as uiTopMenu from './ui/top-menu.js';
+import * as uiFolderPick from './ui/folder-pick.js';
 import * as uiTopbar from './ui/topbar.js';
 import * as interactProps from './interact/props.js';
 import * as interactPlaceChips from './interact/place-chips.js';
@@ -106,6 +112,7 @@ import * as uiWhiteboard from './ui/whiteboard.js';
 import * as uiLookSwitch from './ui/look-switch.js';
 import * as uiSettings from './ui/settings.js';
 import * as uiWrapped from './ui/wrapped.js';
+import * as uiBaziView from './ui/bazi-view.js';
 import * as uiPhoto from './ui/photo.js';
 import * as uiTimelapse from './ui/timelapse.js';
 import * as uiGroupChat from './ui/group-chat.js';
@@ -193,6 +200,7 @@ const MODULES = [
   peopleRounds,
   peopleGuard,
   peopleHr,
+  peopleSecretary,
   peopleFoosball,
   peopleGaming,
   peopleBilliards,
@@ -226,6 +234,11 @@ const MODULES = [
   uiAutonomousView,
   uiReliabilityView,
   uiAntigravityView,
+  uiDevView,
+  uiStudioView,
+  uiDrawerSwitch,
+  uiTopMenu,
+  uiFolderPick,
   uiTopbar,
   interactProps,
   interactPlaceChips,
@@ -234,6 +247,7 @@ const MODULES = [
   uiLookSwitch,
   uiSettings,
   uiWrapped,
+  uiBaziView,
   uiPhoto,
   uiTimelapse,
   uiGroupChat,
@@ -262,7 +276,7 @@ const MODULES = [
 ];
 
 // what the 2D list needs (its rows, the top bar and drawers, the group chat, the live connection or the demo)
-const LIST = new Set([coreEnv, uiEventText, uiIcons, peopleWorkers, uiLite, uiActivity, uiSessionDrawer, uiMacDrawer, uiBurn, uiVault, uiToolsView, uiControlView, uiOrchestrationView, uiAutonomousView, uiReliabilityView, uiAntigravityView, uiTopbar,
+const LIST = new Set([coreEnv, uiEventText, uiIcons, peopleWorkers, uiLite, uiActivity, uiSessionDrawer, uiMacDrawer, uiBurn, uiVault, uiToolsView, uiControlView, uiOrchestrationView, uiAutonomousView, uiReliabilityView, uiAntigravityView, uiDevView, uiStudioView, uiDrawerSwitch, uiTopMenu, uiFolderPick, uiTopbar,
   interactPlaceCards, uiSettings, uiGroupChat, uiGroupChatView, uiStuck, uiMacApprove, uiModels, uiCacheWords, netLive, lifeYourTurn, audioSfx, uiPermissions,
   uiPhone, uiNotify, demoDemo, replayReplay, replayTimeline, uiTicks]);
 const done = new Set();

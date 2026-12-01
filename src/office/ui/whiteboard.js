@@ -9,9 +9,11 @@ import { STICKY_COLORS, STICKY_SLOTS, board, boardFace } from '../world/furnitur
 import { ADJ, DESK_SPOTS, NODES, STATIONS, route, standBy, wayTo } from '../people/navigation.js';
 import { colorOf, dn, leaving, sessions, subs } from '../people/workers.js';
 import { director } from '../people/director.js';
+import { secretary } from '../people/secretary.js';
 import { applyWeather, wx } from '../life/weather.js';
 import { toast } from './activity.js';
 import { openSession, toggleSession } from './session-drawer.js';
+import { openBazi } from './bazi-view.js';
 import { openMac } from './mac-drawer.js';
 import { PROPS, activateProp, buildProps, floorLamps, pickPerson, pickProp, propMeshes, setHoverProp } from '../interact/props.js';
 import * as errands from '../people/errands.js';
@@ -263,6 +265,7 @@ export function setup() {
     if (per.devBox) { openMac(); return; }
     const w = per.worker;
     if (w && w === director) { openPlace('director'); return; }
+    if (w && w === secretary) { openBazi(); return; }
     if (w?.sub) { if (w.parent) openSession(w.parent.id, { tab: 'subs', agent: w.id }); return; }
     if (w && w.anim === 'sleep' && w.phase !== 'walk') w.poke();
     else if (w && state.selectedId !== w.id) errands.lookUp(w);

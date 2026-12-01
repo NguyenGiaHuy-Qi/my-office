@@ -27,7 +27,7 @@ export function parseLine(line) {
   let o;
   try { o = JSON.parse(s); } catch { return { type: 'raw', text: s.slice(0, 2000) }; }
   if (!o || typeof o !== 'object') return { type: 'raw', text: s.slice(0, 2000) };
-  if (o.event === 'init') return { type: 'init', conversationId: o.conversation_id || null, cwd: o.init?.cwd || null, tools: (o.init?.tools || []).length };
+  if (o.event === 'init') return { type: 'init', conversationId: o.conversation_id || null, cwd: o.init?.cwd || null, model: o.init?.model || null, tools: (o.init?.tools || []).length };
   if (o.event === 'result') return resultEvent(o.result || {});
   if (o.event === 'step_update') {
     const u = o.step_update || {};

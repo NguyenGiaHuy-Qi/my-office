@@ -16,7 +16,7 @@ describe('Security API Response Contracts & Data Integrity Shapes', () => {
     const audStore = path.join(tmpDir, 'audit.log');
 
     const permissionRegistry = createPermissionRegistry({ storePath: permStore });
-    const securityPolicyEngine = createSecurityPolicyEngine({ storePath: polStore });
+    const securityPolicyEngine = createSecurityPolicyEngine({ policiesPath: polStore });
     const securityAuditLogger = createSecurityAuditLogger({ storePath: audStore });
 
     const mockRegistry = {

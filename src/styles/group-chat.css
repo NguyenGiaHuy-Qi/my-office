@@ -239,6 +239,16 @@
 .zc-guide-table th, .zc-guide-table td { text-align: left; vertical-align: top; padding: 6px; border-top: 1px solid var(--zc-line); }
 .zc-guide-table th { color: var(--zc-grey); font-weight: 600; }
 .zc-guide-models { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; }
+/* "Làm video" (ui/video-sheet.js) */
+.zc-video-checks { margin: 0; padding-left: 4px; list-style: none; display: grid; gap: 4px; font-size: 13px; line-height: 1.4; }
+.zc-video-ask { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: #FFF6ED; border: 1px solid #FEC84B; }
+.zc-video-ask[hidden], .zc-task-go[hidden] { display: none; }
+.zc-video-list { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.zc-video-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; border: 1px solid var(--zc-line); }
+.zc-video-card b { font-size: 14px; font-weight: 600; }
+.zc-video-card progress { width: 100%; height: 10px; accent-color: var(--zc-blue); }
+.zc-video-card a.zc-task-tool { align-self: flex-start; text-decoration: none; color: inherit; }
+.zc-video-bad { font-size: 12.5px; color: #B42318; }
 .zc-men-task { all: unset; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #E5F1FF; color: var(--zc-blue); cursor: pointer; }
 .zc-men-task .ic { width: 18px; height: 18px; }
 .zc-ask { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 8px 0 2px auto; padding: 8px 10px; max-width: 88%; border-radius: 10px; background: #FFF8E1; border: 1px solid #F3E2A9; font-size: 13px; color: #5C4A12; }

@@ -52,5 +52,7 @@ test('only the last turn, only after a prompt; the oldest turns\' copies go', as
   assert.equal(p.prompt, 'turn 4');
   await u.apply('sess-two');
   assert.equal(fs.readFileSync(f('x.txt'), 'utf8'), 'v3');   // (as before the last turn, not before the first)
-  assert.equal(fs.readdirSync(path.join(path.dirname(path.dirname(f('x.txt'))), 'undo', 'sess-two')).length, 3);   // (3 turns kept)
+  const kept = () => fs.readdirSync(path.join(path.dirname(path.dirname(f('x.txt'))), 'undo', 'sess-two')).length;
+  for (let i = 0; i < 250 && kept() !== 3; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(kept(), 3);   // (3 turns kept)
 });

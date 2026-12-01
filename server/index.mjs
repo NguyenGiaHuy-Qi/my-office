@@ -30,6 +30,7 @@ import { createAntigravityAccounts, makeDb, windowsOf } from './antigravity-acco
 import { watchAntigravity } from './antigravity-runs.mjs';
 import { createAntigravityProvider } from './antigravity/provider.mjs';
 import { createPipeline as createAntigravityPipeline } from './antigravity/pipeline.mjs';
+import { createModelConfig } from './antigravity/model-selection.mjs';
 import { handleAntigravityRoutes } from './antigravity/api.mjs';
 import { resolveAgyBinary } from './antigravity/cli-adapter.mjs';
 import { report as promptReport } from './prompt-report.mjs';
@@ -93,6 +94,7 @@ import { createBackupManager } from './reliability/backup-manager.mjs';
 import { createMetricsCollector } from './reliability/metrics-collector.mjs';
 import { handleReliabilityRoutes } from './reliability/reliability-api.mjs';
 import { createTrialMonitor } from './trial-monitor/trial-monitor.mjs';
+import { createVideos } from './videos.mjs';
 import { handleTrialMonitorRoutes } from './trial-monitor/trial-monitor-api.mjs';
 import { createTrophies } from './trophies.mjs';
 import { createGit } from './git.mjs';
@@ -785,6 +787,8 @@ const tasks = createTasks({
     if (t.from?.orig && steerLater.has(t.from.orig)) setTimeout(() => sendLater(t.from.orig), 1500);   // (a note that couldn't get in: now, as a message)
   },
 });
+// "Làm video": Claude Code makes it in data/videos/<id>/ (the only agent that can run every step from here)
+const videos = createVideos({ dataDir: DATA_DIR, startAgent: (agent, { dir, text, addDirs }) => (agent === 'claude' ? tasks.start({ dir, text, addDirs }) : { ok: false, code: 'agentNotReady' }) });
 /* ---------- "✨ Viết lại cho rõ", the chat's prompt helper (server/rewrite.mjs): a message for Claude, made clearer by a
    small model, on the account new sessions start on, in an empty folder of the office's ---------- */
 const rewriter = createRewriter({ claude: () => findClaude(), env: () => { const e = { ...process.env }; if (nowDir) e.CLAUDE_CONFIG_DIR = nowDir; return e; }, dir: path.join(DATA_DIR, 'rewrite') });
@@ -2721,8 +2725,11 @@ const universalWorktreeManager = new UniversalWorktreeManager({
 const antigravityProvider = createAntigravityProvider({ dataDir: DATA_DIR, worktrees: workflowWorktrees,
   bin: universalAdapterRegistry.getAdapter('antigravity')?.binaryPath || resolveAgyBinary(),
   onEvent: (e) => broadcast({ k: 'antigravity', e: e.type === 'event' && e.event?.type === 'text' ? { ...e, event: { type: 'text', text: e.event.text.slice(0, 400) } } : e }) });
+const antigravityModelConfig = createModelConfig({ file: path.join(DATA_DIR, 'antigravity', 'models.json') });
+const antigravityModels = async () => (await antigravityProvider.healthCheck()).auth.modelIds || [];
 const antigravityPipeline = createAntigravityPipeline({ provider: antigravityProvider, file: path.join(DATA_DIR, 'antigravity', 'pipelines.json'),
   claudeBin: universalAdapterRegistry.getAdapter('claude-code')?.binaryPath || null, codexBin: universalAdapterRegistry.getAdapter('codex-cli')?.binaryPath || null,
+  models: antigravityModels, modelConfig: antigravityModelConfig,
   onEvent: (e) => broadcast({ k: 'antigravity', e }) });
 const codexRuns = createCodexRuns({ bin: findCodex(), dataDir: DATA_DIR, worktrees: workflowWorktrees,
   onChange: (r) => workflowEngine?.providerChanged(r), onEvent: (r, e) => codexRunUpdate(r, e) });
@@ -3495,7 +3502,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (url.pathname.startsWith('/api/antigravity')) {
-    handleAntigravityRoutes(req, res, { url, provider: antigravityProvider, pipeline: antigravityPipeline, isLoopback, sameOriginOf, authorized, readJson, json })
+    handleAntigravityRoutes(req, res, { url, provider: antigravityProvider, pipeline: antigravityPipeline, modelConfig: antigravityModelConfig, models: antigravityModels, isLoopback, sameOriginOf, authorized, readJson, json })
       .catch((err) => json(res, 500, { ok: false, error: err.message }));
     return;
   }
@@ -3538,6 +3545,28 @@ const server = http.createServer((req, res) => {
       const [code, out] = await (url.pathname === '/api/tasks/steer' ? steerTo : giveWork)(b, mac ? 'mac' : `phone ${clientIp(req)}`);
       json(res, code, out);
     }).catch((err) => json(res, 500, { ok: false, error: err.message }));
+    return;
+  }
+  // "Làm video" (server/videos.mjs): setup + recent videos, start one (on this Mac only), and the finished file
+  if (url.pathname === '/api/videos' && req.method === 'GET') {
+    if (!authorized(req, url)) { json(res, 403, { ok: false }); return; }
+    json(res, 200, { ok: true, setup: videos.setup(), videos: videos.list() });
+    return;
+  }
+  if (url.pathname === '/api/videos' && req.method === 'POST') {
+    if (!authorized(req, url) || !isLoopback(req) || !sameOriginOf(req) || !String(req.headers['content-type'] || '').startsWith('application/json')) { json(res, 403, { ok: false }); return; }
+    readJson(req).then((b) => {
+      const r = videos.create({ idea: b?.idea, agent: String(b?.agent || 'claude'), withStudio: b?.withStudio === true });
+      json(res, r.ok ? 200 : 400, r.ok ? r : { ...r, message: tr(`chat.video.why.${r.code}`) });
+    }).catch(() => json(res, 400, { ok: false }));
+    return;
+  }
+  const videoFile = req.method === 'GET' && url.pathname.match(/^\/api\/videos\/([a-z0-9]+)\/final\.mp4$/);
+  if (videoFile) {
+    const f = authorized(req, url) && videos.finalFile(videoFile[1]);
+    if (!f) { json(res, 404, { ok: false }); return; }
+    res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': fs.statSync(f).size, 'Cache-Control': 'no-store' });
+    fs.createReadStream(f).pipe(res);
     return;
   }
   if ((url.pathname === '/api/codex/runs' || url.pathname === '/api/codex/runs/stop') && req.method === 'POST') {
