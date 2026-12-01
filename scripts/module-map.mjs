@@ -20,13 +20,14 @@ const what = (text) => {
   const end = first.search(/\.(\s|$)/);
   return (end > 0 ? first.slice(0, end + 1) : first).replace(/\|/g, '\\|') || '…';
 };
+// Normalise CRLF on read so Windows checkouts match Linux LF output while lone CRs inside cells still fail --check.
 const rows = files.map((f) => {
-  const text = fs.readFileSync(path.join(SRC, f), 'utf8');
+  const text = fs.readFileSync(path.join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
   return `| \`${f.split(path.sep).join('/')}\` | ${text.split('\n').length - (text.endsWith('\n') ? 1 : 0)} | ${what(text)} |`;
 });
 const table = ['| Module | Lines | What it is |', '| --- | ---: | --- |', ...rows].join('\n');
 
-const doc = fs.readFileSync(DOC, 'utf8'), at = doc.indexOf(HEAD);
+const doc = fs.readFileSync(DOC, 'utf8').replace(/\r\n/g, '\n'), at = doc.indexOf(HEAD);
 if (at < 0) { console.error(`No "${HEAD}" heading in ${DOC}`); process.exit(1); }
 const start = doc.indexOf('| Module |', at), end = (() => { const m = /\n(?!\|)/g; m.lastIndex = start; const r = m.exec(doc); return r ? r.index : doc.length; })();
 const next = doc.slice(0, start) + table + doc.slice(end);
